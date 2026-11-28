@@ -74,6 +74,8 @@ for (const d of configDirs) {
   }
 }
 
+const cacheHasUsage = Object.keys(models).length > 0; // si el resumen trae uso por modelo, no se vuelve a contar desde las sesiones
+
 // ---------- 2 · Detalle de las sesiones que siguen en disco (≈ últimos 30 días) ----------
 const det = {
   sessions: 0, subagentRuns: 0, sessionsWithSubagents: 0, agentCalls: 0, agentTypes: {},
@@ -88,7 +90,7 @@ const GAP = 5 * 60 * 1000; // más de 5 min sin actividad no cuenta como trabajo
 
 function scanTranscript(file, isSub) {
   if (!isSub) onProgress(++scanned);
-  const stamps = []; let usedAgent = false; let cwd = null; let added = 0; let removed = 0;
+  const stamps = []; let usedAgent = false; let cwd = null; let added = 0; let removed = 0; const usageById = new Map();
   for (const line of relevantLines(file)) {
     let o; try { o = JSON.parse(line); } catch { continue; }
     if (o.timestamp) stamps.push(Date.parse(o.timestamp));
@@ -102,6 +104,8 @@ function scanTranscript(file, isSub) {
         if (o.timestamp) inc(det.promptHours, new Date(o.timestamp).getHours());
       }
     }
+    // El uso de cada mensaje se repite al hacer streaming: vale el último por id.
+    if (o.type === 'assistant' && o.message?.usage && o.message?.model && !String(o.message.model).startsWith('<')) usageById.set(o.message.id || o.uuid, { m: o.message.model, u: o.message.usage });
     if (o.type !== 'assistant') continue;
     for (const c of o.message?.content || []) {
       if (c.type !== 'tool_use') continue;
@@ -127,6 +131,12 @@ function scanTranscript(file, isSub) {
       }
     }
   }
+  // Tokens y días desde las sesiones: stats-cache.json deja de actualizarse en versiones recientes de Claude Code.
+  if (!cacheHasUsage) for (const { m, u } of usageById.values()) {
+    const x = (models[m] ||= { in: 0, out: 0, cacheRead: 0, cacheWrite: 0 });
+    x.in += u.input_tokens || 0; x.out += u.output_tokens || 0; x.cacheRead += u.cache_read_input_tokens || 0; x.cacheWrite += u.cache_creation_input_tokens || 0;
+  }
+  for (const t of stamps) days[dayOf(t)] ||= { messages: 0, sessions: 0, tools: 0 };
   det.linesAdded += added; det.linesRemoved += removed;
   if (!stamps.length) return;
   stamps.sort((a, b) => a - b);
