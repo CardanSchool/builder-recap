@@ -131,6 +131,7 @@ subida de la tarjeta al publicar.
 | Dato | Fuente |
 |---|---|
 | Días, sesiones, tokens por modelo | El resumen que guarda Claude Code (`stats-cache.json`) |
+| Días con Codex | Las sesiones de Codex que siguen en disco (`~/.codex`, o `CODEX_HOME`); solo se lee la fecha de inicio y se saltan las que lanza otra herramienta. Las comprimidas no se leen |
 | Sesiones en paralelo, subagentes, skills, conectores, tu mejor hora | Las sesiones que Claude Code conserva en tu equipo (por defecto, los últimos 30 días) |
 | Proyectos y commits | `git log` de los proyectos que has abierto con Claude Code, solo tus commits del año |
 | Commits «con un agente» | Los que llevan la firma `Co-Authored-By` de un agente |

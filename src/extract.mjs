@@ -170,6 +170,17 @@ for (const d of configDirs) {
   det.parallelDays = Object.values(dayMax).filter((n) => n >= 2).length;
 }
 
+// ---------- 2b · Días con Codex (solo fechas) ----------
+// Sesiones de Codex que siguen en disco como .jsonl (las antiguas están comprimidas y no se leen). Se saltan las que lanza otra
+// herramienta (originator codex_exec) y las de subagentes: solo cuentan los días en que tú trabajaste con Codex.
+const codexDays = new Set();
+{
+  const codexHome = process.env.CODEX_HOME || path.join(HOME, '.codex');
+  const firstLine = (f) => { let fd; try { fd = fs.openSync(f, 'r'); const b = Buffer.allocUnsafe(1 << 20); const n = fs.readSync(fd, b, 0, b.length, 0); const i = b.indexOf(10); return i > 0 || n < b.length ? b.toString('utf8', 0, i > 0 ? i : n) : ''; } catch { return ''; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch {} } };
+  const walk = (d) => { let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of es) { const q = path.join(d, e.name); if (e.isDirectory()) walk(q); else if (e.name.endsWith('.jsonl')) { try { const o = JSON.parse(firstLine(q)); const m = o.payload || {}; if (o.type === 'session_meta' && m.originator !== 'codex_exec' && typeof m.source !== 'object') { const t = m.timestamp || o.timestamp; if (t) codexDays.add(dayOf(t)); } } catch { /* línea ilegible */ } } } };
+  for (const sub of ['sessions', 'archived_sessions']) walk(path.join(codexHome, sub));
+}
+
 // ---------- 3 · Proyectos: lista de Claude Code + git de cada uno ----------
 const projectPaths = new Set();
 for (const f of [...configDirs.map((d) => path.join(d, '.claude.json')), path.join(HOME, '.claude.json')]) {
@@ -229,7 +240,7 @@ for (const d of configDirs) {
 
 // ---------- 5 · Derivados ----------
 const inYear = (d) => d.startsWith(String(YEAR));
-const activeDates = new Set([...Object.keys(days), ...Object.keys(commitDays)].filter(inYear));
+const activeDates = new Set([...Object.keys(days), ...Object.keys(commitDays), ...codexDays].filter(inYear));
 const sorted = [...activeDates].sort();
 let streak = 0; let best = 0; let bestEnd = null; let prev = null;
 for (const d of sorted) {
@@ -279,6 +290,7 @@ const out = {
     tokens: { out: sum(models, (m) => m.out), in: sum(models, (m) => m.in), cacheRead: sum(models, (m) => m.cacheRead), cacheWrite: sum(models, (m) => m.cacheWrite) },
     models: Object.entries(models).map(([k, m]) => ({ k, ...m })).filter((m) => m.out > 0).sort((a, b) => b.out - a.out),
     claudeDays: Object.keys(days).filter(inYear).length,
+    codexDays: [...codexDays].filter(inYear).length,
     cost: { usd: Math.round(costUsd), perActiveDay: Math.round(perDay), band, ref: REF, unpricedOutTokens: unpriced },
   },
   git: {
