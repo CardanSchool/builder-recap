@@ -178,6 +178,28 @@ for (const f of [...configDirs.map((d) => path.join(d, '.claude.json')), path.jo
 }
 for (const p of Object.keys(det.projects)) projectPaths.add(path.resolve(p));
 
+// ---------- 3b · Memoria propia en Obsidian: vaults (solo recuentos, sin nombres ni contenido) ----------
+// Quien guarda su criterio en un vault y no en un CLAUDE.md por repo también «prepara el terreno» para el agente.
+const vaults = [];
+const findVaults = (dir, depth) => {
+  if (depth > 5) return; let es; try { es = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const e of es) {
+    if (!e.isDirectory() || e.isSymbolicLink()) continue;
+    if (e.name === '.obsidian') { vaults.push(dir); continue; }
+    if (e.name.startsWith('.') || e.name === 'node_modules' || e.name === 'Library' || e.name === 'Applications') continue;
+    findVaults(path.join(dir, e.name), depth + 1);
+  }
+};
+findVaults(HOME, 0);
+const countNotes = (dir) => { let n = 0; const st = [dir]; while (st.length) { const d = st.pop(); let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; } for (const e of es) { if (e.name.startsWith('.')) continue; if (e.isDirectory()) st.push(path.join(d, e.name)); else if (e.name.endsWith('.md')) n++; } } return n; };
+const agentPaths = [...projectPaths, ...Object.keys(det.projects)].map((q) => path.resolve(q));
+const inside = (a, b) => a === b || a.startsWith(b + path.sep);
+let vault = { vaults: vaults.length, notes: 0, usedByAgent: false };
+for (const v of vaults) {
+  const notes = countNotes(v);
+  if (notes > vault.notes) vault = { vaults: vaults.length, notes, usedByAgent: agentPaths.some((q) => inside(q, v) || (q !== HOME && inside(v, q))) }; // el mayor; «usado»: Claude Code trabajó dentro (o en su carpeta)
+}
+
 const git = (cwd, args) => {
   try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 180000, maxBuffer: 256 * 1024 * 1024 }).trim(); }
   catch { return null; }
@@ -304,6 +326,7 @@ const out = {
   setup: { ownSkills, ownAgents, plugins, mcpConfigured: mcpConfigured.size, configDirs: configDirs.length },
 };
 out.user = git(HOME, ['config', '--global', 'user.name']) || '';
+out.vault = vault;
 out.sources = { configDirs: configDirs.length, transcripts: scanned, repos: repos.size, gitFailed };
 return out;
 }

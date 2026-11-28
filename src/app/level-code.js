@@ -3,9 +3,12 @@ const SPIN = { dur: 1, turns: 1 };
 const d = D.detail, g = D.git, h = D.history;
 const cap = (v, max) => clamp(v / max);
 const share = (a) => (g.reposWithCommits ? a / g.reposWithCommits : 0);
+// Memoria que el agente lee: archivos de instrucciones por repo O un vault propio de Obsidian (tamaño; vale la mitad si Claude Code no ha trabajado dentro).
+const vaultF = D.vault && D.vault.notes ? cap(D.vault.notes, 500) * (D.vault.usedByAgent ? 1 : 0.5) : 0;
+const memory = Math.max(share(g.reposAgentFile), vaultF);
 const AXES = [
   { k: tl('ax.d'), v: 40 * cap(d.toolsPerPrompt, 12) + 35 * cap(d.maxParallel - 1, 3) + 25 * cap(d.agentCalls + d.messagesToOtherAgents, 50) },
-  { k: tl('ax.t'), v: 40 * share(g.reposAgentFile) + 25 * cap(d.skillsUsed, 10) + 20 * cap(d.mcpServersUsed, 5) + 15 * share(g.reposTests) },
+  { k: tl('ax.t'), v: 40 * memory + 25 * cap(d.skillsUsed, 10) + 20 * cap(d.mcpServersUsed, 5) + 15 * share(g.reposTests) },
   { k: tl('ax.p'), v: 40 * cap(g.commits, 300) + 30 * cap(h.activeDays, 100) + 30 * cap(g.reposWithCommits, 5) },
 ].map((a) => ({ ...a, v: Math.round(a.v) }));
 const LEVELS = tl('lvl');
@@ -18,7 +21,7 @@ const pct = g.commits ? Math.round((g.aiCommits / g.commits) * 100) : 0;
 const ARCH = [
   { id: 'torre', a: tl('arch.torre'), b: tl('c.torre', d.maxParallel), ok: d.maxParallel >= 4 && d.parallelDays >= 5 },
   { id: 'reparte', a: tl('arch.reparte'), b: tl('c.reparte', n0(d.agentCalls)), ok: d.agentCalls >= 50 },
-  { id: 'skills', a: tl('arch.skills'), b: tl('c.skills', d.skillsUsed), ok: d.skillsUsed >= 10 && share(g.reposAgentFile) >= 0.6 },
+  { id: 'skills', a: tl('arch.skills'), b: tl('c.skills', d.skillsUsed), ok: d.skillsUsed >= 10 && memory >= 0.6 },
   { id: 'git', a: tl('arch.git'), b: tl('c.git', n0(g.commits)), ok: g.commits >= 300 },
   { id: 'maraton', a: tl('arch.maraton'), b: tl('c.maraton', h.bestStreak), ok: h.bestStreak >= 21 },
   { id: 'frentes', a: tl('arch.frentes'), b: tl('c.frentes', g.reposWithCommits), ok: g.reposWithCommits >= 5 },
