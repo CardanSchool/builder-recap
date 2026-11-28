@@ -41,7 +41,7 @@ const CARDS = [
     dotLabel(tl('c2.lbl'), 312, th, t);
     hugeNum(n0(g.commits * ease(pr(t, 0.2, 1.1))), n0(g.commits), M - 20, 860, fitS(n0(g.commits), 960, 640), th.fg, t, 0.15);
     if (has('git')) tape(800, 3, th.acc, [[nameOf('git'), on(th.acc)]], t, 1.4, clock, 26);
-    const e = L2(tl('c2.a', g.reposWithCommits), tl('c2.b', pct), 990, 88, t, 0.8);
+    const e = L2(tl('c2.a', g.reposWithCommits), tl('c2.b', pct, n0(d.outputs || 0)), 990, 88, t, 0.8);
     // Barras que salen del borde: cada proyecto, a lo ancho según sus commits.
     const top = g.top.slice(0, 4), rest = g.reposWithCommits - top.length, restC = g.commits - top.reduce((a, r) => a + r.commits, 0);
     const rows = top.map((r, i) => [S.names === 'show' && r.name ? r.name : tl('c2.proj', i + 1), r.commits]); if (rest > 0 && restC > 0) rows.push([tl('c2.more', rest), restC]);
