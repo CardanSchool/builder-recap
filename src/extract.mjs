@@ -41,7 +41,7 @@ export function* relevantLines(file) {
   } catch { /* archivo ilegible o en uso: se cuenta lo leído hasta aquí */ } finally { try { fs.closeSync(fd); } catch {} }
 }
 
-export function collect({ year, extraDirs = [], onProgress = () => {} } = {}) {
+export function collect({ year, extraDirs = [], reposDirs = [], onProgress = () => {} } = {}) {
 const YEAR = year || new Date().getFullYear();
 const HOME = os.homedir();
 const configDirs = [...new Set([process.env.CLAUDE_CONFIG_DIR, path.join(HOME, '.claude'), ...extraDirs]
@@ -177,6 +177,8 @@ for (const f of [...configDirs.map((d) => path.join(d, '.claude.json')), path.jo
   for (const p of Object.keys(j?.projects || {})) projectPaths.add(path.resolve(p));
 }
 for (const p of Object.keys(det.projects)) projectPaths.add(path.resolve(p));
+// Carpetas con tus repos (--repos-dir): cada subcarpeta con .git cuenta, aunque no la hayas abierto con Claude Code.
+for (const base of reposDirs) { try { for (const n of fs.readdirSync(path.resolve(base))) { const q = path.join(path.resolve(base), n); if (fs.existsSync(path.join(q, '.git'))) projectPaths.add(q); } } catch { /* carpeta ilegible: se salta */ } }
 
 const git = (cwd, args) => {
   try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 180000, maxBuffer: 256 * 1024 * 1024 }).trim(); }
