@@ -37,7 +37,7 @@ const CARDS = [
     const ly = 1262 + 2 * 7 * pitch + 22 + 34, la = rise(t, 3.6, 0.4);
     rect(M, ly - 18, 18, 18, th.fg, la); mono(tl('c1.built'), M + 28, ly, 19, th.mute, { alpha: la }); rect(M + 220, ly - 18, 18, 18, th.acc, la); mono(tl('c1.streak'), M + 248, ly, 19, th.mute, { alpha: la });
   } },
-  { dur: 6.2, sources: [tl('c2.src')], draw(t, th, clock) {
+  { dur: 8.2, sources: [tl('c2.src')], draw(t, th, clock) {
     dotLabel(tl('c2.lbl'), 312, th, t);
     hugeNum(n0(g.commits * ease(pr(t, 0.2, 1.1))), n0(g.commits), M - 20, 860, fitS(n0(g.commits), 960, 640), th.fg, t, 0.15);
     if (has('git')) tape(800, 3, th.acc, [[nameOf('git'), on(th.acc)]], t, 1.4, clock, 26);
@@ -54,7 +54,7 @@ const CARDS = [
       hit(1.7 + i * 0.18 + 0.3, 2); y += hh + 12;
     });
   } },
-  { dur: 6.2, sources: [tl('c3.src')], draw(t, th, clock) {
+  { dur: 7.7, sources: [tl('c3.src')], draw(t, th, clock) {
     dotLabel(tl('c3.lbl'), 312, th, t);
     const n = d.maxParallel, size = 640, num = n0(n);
     // Las sesiones, como ecos del número que salen de detrás: una por cada agente a la vez.
@@ -104,7 +104,7 @@ const CARDS = [
       y += hh + 44;
     });
   } },
-  { dur: 6.2, sources: [tl('c5.src')], draw(t, th, clock) {
+  { dur: 7.2, sources: [tl('c5.src')], draw(t, th, clock) {
     dotLabel(tl('c5.lbl'), 312, th, t);
     hugeNum(peak + ':00', peak + ':00', M - 12, 700, fitS(peak + ':00', 920, 470), th.fg, t, 0.15);
     tape(770, -5, th.fg, [[tl('c5.peak'), th.bg], [peak + ':00', th.acc === th.fg ? th.bg : th.acc], [tl('c5.yourPeak'), th.bg]], t, 0.9, clock, 24);
@@ -125,7 +125,7 @@ const CARDS = [
     hit(3.4, 4);
     for (const i of [0, 6, 12, 18]) { const a = ang(i), r = r0 - 44; mono(i + (i ? '' : ' h'), cx + Math.cos(a) * r, cy + Math.sin(a) * r + 7, 18, th.mute, { align: 'center', track: 0, raw: true, alpha: rise(t, 1.8) }); }
   } },
-  { dur: 7.2, R: 3.6, sources: [tl('c6.src')], draw(t, th, clock) {
+  { dur: 8.7, R: 3.6, sources: [tl('c6.src')], draw(t, th, clock) {
     const a = archNow(), R = this.R;
     dotLabel(tl('youWere', D.year), 312, th, t);
     wire(870, 900, 330, 470, th.acc, t, clock + (t < R ? t * t * 0.8 : R * R * 0.8));
