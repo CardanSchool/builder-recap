@@ -48,7 +48,9 @@ const CARDS = [
     const mx = Math.max(...rows.map((r) => r[1])), hs = [84, 66, 54, 42, 38], cols = [th.acc, th.fg, mixc(th.fg, th.bg, 0.25), mixc(th.fg, th.bg, 0.62), mixc(th.fg, th.bg, 0.78)];
     let y = e + 70;
     rows.forEach(([name, v], i) => {
-      const k = pr(t, 1.7 + i * 0.18, 0.5), w = Math.max(380, (W - M) * (v / mx)) * ease(k), hh = hs[i] || 36; if (k <= 0) { y += hh + 12; return; }
+      // La barra nunca es más corta que su nombre (con --names, uno largo se salía y pisaba la cifra).
+      const hh0 = hs[i] || 36, fs0 = hh0 > 60 ? 34 : hh0 > 50 ? 28 : 24; ctx.save(); ctx.font = '600 ' + fs0 + 'px ' + SERIF; const need = M + ctx.measureText(name).width + 24 + 120; ctx.restore();
+      const k = pr(t, 1.7 + i * 0.18, 0.5), w = Math.max(380, need, (W - M) * (v / mx)) * ease(k), hh = hs[i] || 36; if (k <= 0) { y += hh + 12; return; }
       rect(0, y, w, hh, cols[i] || cols[4]); const fg = on(cols[i] || cols[4]), fs = hh > 60 ? 34 : hh > 50 ? 28 : 24;
       ctx.save(); ctx.globalAlpha *= clamp(k * 2); text(name, M, y + hh / 2 + fs * 0.36, '600 ' + fs + 'px ' + SERIF, fg); mono(n0(v), w - 24, y + hh / 2 + 8, Math.max(18, fs * 0.72), fg, { align: 'right', track: 0.04, weight: 700 }); ctx.restore();
       hit(1.7 + i * 0.18 + 0.3, 2); y += hh + 12;
