@@ -6,7 +6,7 @@ const share = (a) => (g.reposWithCommits ? a / g.reposWithCommits : 0);
 const AXES = [
   { k: tl('ax.d'), v: 40 * cap(d.toolsPerPrompt, 12) + 35 * cap(d.maxParallel - 1, 3) + 25 * cap(d.agentCalls + d.messagesToOtherAgents, 50) },
   { k: tl('ax.t'), v: 40 * share(g.reposAgentFile) + 25 * cap(d.skillsUsed, 10) + 20 * cap(d.mcpServersUsed, 5) + 15 * share(g.reposTests) },
-  { k: tl('ax.p'), v: 40 * cap(g.commits, 300) + 30 * cap(h.activeDays, 100) + 30 * cap(g.reposWithCommits, 5) },
+  { k: tl('ax.p'), v: 40 * cap(g.commits + (d.outputs || 0), 300) + 30 * cap(h.activeDays, 100) + 30 * cap(g.reposWithCommits, 5) },
 ].map((a) => ({ ...a, v: Math.round(a.v) }));
 const LEVELS = tl('lvl');
 const score = AXES.reduce((a, x) => a + x.v, 0) / AXES.length;

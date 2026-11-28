@@ -83,6 +83,20 @@ const det = {
   from: null, to: null, projects: {}, maxParallel: 0, parallelDays: 0, activeMs: 0, longestActiveMs: 0,
 };
 const intervals = [];
+// Outputs sin commit: lo que haces y no pasa por git (documentos, bots, notas, páginas). Cada cosa cuenta una vez: una página
+// republicada diez veces es un output, no diez.
+const seenTool = new Set(); const outputSets = {}; const outputDays = new Set();
+const OUT = [ // [clave, identidad(es) de la cosa, o null si la llamada no es un output]
+  ['artifact', (n, i) => n === 'Artifact' && (i.action === undefined || i.action === 'publish') && !i.asset ? (i.url || i.file_path || i.type_url || null) : null],
+  ['files', (n, i) => n === 'SendUserFile' ? (i.files || []) : null],
+  ['notion', (n, _i, id) => /notion-create-(pages|database|view|meeting-note)$/.test(n) ? id : null],
+  ['bots', (n, _i, id) => /__(create_bot|create_ai_agent)$/.test(n) ? id : null],
+  ['brain', (n, _i, id) => /__(capturar|publicar_update|registrar_iniciativa|save_output|dump_apply|save_sound)$/.test(n) ? id : null],
+  ['drafts', (n, _i, id) => /(__create_draft|slack_send_message_draft)$/.test(n) ? id : null],
+  ['docs', (n, i) => n === 'Write' && ['.docx', '.pptx', '.xlsx', '.pdf'].includes(path.extname(String(i.file_path || '')).toLowerCase()) ? i.file_path : null],
+  ['scheduled', (n, _i, id) => /create_scheduled_task$/.test(n) ? id : null],
+  ['canvas', (n, _i, id) => /canvas_create_from_svg$/.test(n) ? id : null],
+];
 let scanned = 0;
 const GAP = 5 * 60 * 1000; // más de 5 min sin actividad no cuenta como trabajo
 
@@ -107,6 +121,7 @@ function scanTranscript(file, isSub) {
       if (c.type !== 'tool_use') continue;
       det.toolCalls++; inc(det.tools, c.name.startsWith('mcp__') ? 'MCP' : c.name);
       const inp = c.input || {};
+      if (c.id && !seenTool.has(c.id)) { seenTool.add(c.id); const od = o.timestamp && dayOf(o.timestamp); if (od && od.startsWith(String(YEAR))) for (const [k, f] of OUT) { let r = null; try { r = f(c.name, inp, c.id); } catch { /* entrada rara */ } if (r == null || (Array.isArray(r) && !r.length)) continue; for (const x of [].concat(r)) (outputSets[k] ||= new Set()).add(String(x)); outputDays.add(od); } }
       if (c.name === 'Agent' || c.name === 'Task') { det.agentCalls++; usedAgent = true; inc(det.agentTypes, inp.subagent_type || 'general-purpose'); }
       else if (c.name === 'Skill') { det.skillCalls++; inc(det.skills, String(inp.skill || '?')); }
       else if (c.name === 'SendMessage') det.messagesToOtherAgents++;
@@ -297,6 +312,7 @@ const out = {
     mcpCalls: det.mcpCalls, mcpServersUsed: Object.keys(det.mcpServers).length, topMcp: top(det.mcpServers, 6),
     topTools: top(det.tools, 8), bash: det.bash, ext: top(det.ext, 8), planMode: det.planMode,
     messagesToOtherAgents: det.messagesToOtherAgents, linesAdded: det.linesAdded, linesRemoved: det.linesRemoved,
+    outputs: Object.values(outputSets).reduce((x, y) => x + y.size, 0), outputDays: outputDays.size,
     projects: Object.keys(det.projects).length, maxParallel: det.maxParallel, parallelDays: det.parallelDays,
     activeHours: +(det.activeMs / 3600000).toFixed(1), longestActiveHours: +(det.longestActiveMs / 3600000).toFixed(1),
     promptHours: Array.from({ length: 24 }, (_, h) => det.promptHours[h] || 0),

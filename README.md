@@ -134,6 +134,7 @@ subida de la tarjeta al publicar.
 | Sesiones en paralelo, subagentes, skills, conectores, tu mejor hora | Las sesiones que Claude Code conserva en tu equipo (por defecto, los últimos 30 días) |
 | Proyectos y commits | `git log` de los proyectos que has abierto con Claude Code, solo tus commits del año |
 | Commits «con un agente» | Los que llevan la firma `Co-Authored-By` de un agente |
+| Outputs sin commit | Las sesiones de Claude Code: páginas y archivos publicados o entregados, páginas de Notion, bots y agentes creados, notas guardadas en un brain, borradores, tareas programadas y tableros creados. Cada cosa cuenta una vez, aunque la publiques varias veces |
 | «Más que el 90 %» | La [documentación de Claude Code](https://code.claude.com/docs/en/costs): en empresas, la media es de unos 13 $ por desarrollador y día activo, y el 90 % queda por debajo de 30 $. Tu cifra es una estimación a precio público de API. |
 
 El nivel AI-native y los personajes salen de una fórmula propia con umbrales provisionales

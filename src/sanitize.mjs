@@ -14,6 +14,7 @@ export function publicData(data, { names = false, lang = '' } = {}) {
       from: d.from, to: d.to, sessions: d.sessions, userPrompts: d.userPrompts, toolCalls: d.toolCalls, toolsPerPrompt: d.toolsPerPrompt,
       subagentRuns: d.subagentRuns, agentCalls: d.agentCalls, messagesToOtherAgents: d.messagesToOtherAgents,
       skillsUsed: d.skillsUsed, mcpServersUsed: d.mcpServersUsed, maxParallel: d.maxParallel, parallelDays: d.parallelDays,
+      ...(d.outputs ? { outputs: d.outputs, outputDays: d.outputDays } : {}),
       activeHours: d.activeHours, longestActiveHours: d.longestActiveHours, promptHours: d.promptHours,
     },
   };
