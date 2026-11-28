@@ -136,6 +136,8 @@ subida de la tarjeta al publicar.
 | Commits «con un agente» | Los que llevan la firma `Co-Authored-By` de un agente |
 | «Más que el 90 %» | La [documentación de Claude Code](https://code.claude.com/docs/en/costs): en empresas, la media es de unos 13 $ por desarrollador y día activo, y el 90 % queda por debajo de 30 $. Tu cifra es una estimación a precio público de API. |
 
+Si guardas tu criterio en un vault de Obsidian en vez de en un `CLAUDE.md` por repo, el eje «Preparas el terreno» lo cuenta: la herramienta busca carpetas con `.obsidian` en tu usuario y solo cuenta cuántas notas `.md` tiene (nunca nombres ni contenido) y si has abierto Claude Code dentro.
+
 El nivel AI-native y los personajes salen de una fórmula propia con umbrales provisionales
 (`src/app/level-code.js` y `src/app/level-chat.js`).
 

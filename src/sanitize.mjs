@@ -8,6 +8,7 @@ export function publicData(data, { names = false, lang = '' } = {}) {
     ...(lang === 'es' || lang === 'en' ? { lang } : {}),
     year: data.year,
     user: data.user,
+    ...(data.vault ? { vault: { vaults: data.vault.vaults, notes: data.vault.notes, usedByAgent: !!data.vault.usedByAgent } } : {}), // solo recuentos
     history: data.history,
     git: { ...data.git, top: data.git.top.map((r) => ({ ...r, name: names ? r.name : '' })) },
     detail: {
