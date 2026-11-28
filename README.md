@@ -63,6 +63,7 @@ publica como foto sin salir de la página. Con muchas sesiones guardadas puede t
 | `--local` | Guardar las tarjetas en un archivo y verlas sin conexión, en vez de en la web |
 | `--out <archivo>` | Con `--local`, dónde guardar el HTML |
 | `--no-open` | No abrir el navegador |
+| `--email <correo>` | Contar también los commits de otro correo de git, por ejemplo el de tu cuenta personal (se puede repetir) |
 | `--names` | Incluir los nombres de tus repos (por defecto no salen) |
 | `--lang es\|en` | Idioma de las tarjetas (por defecto, el de tu sistema) |
 

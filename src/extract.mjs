@@ -41,7 +41,7 @@ export function* relevantLines(file) {
   } catch { /* archivo ilegible o en uso: se cuenta lo leído hasta aquí */ } finally { try { fs.closeSync(fd); } catch {} }
 }
 
-export function collect({ year, extraDirs = [], onProgress = () => {} } = {}) {
+export function collect({ year, extraDirs = [], emails = [], onProgress = () => {} } = {}) {
 const YEAR = year || new Date().getFullYear();
 const HOME = os.homedir();
 const configDirs = [...new Set([process.env.CLAUDE_CONFIG_DIR, path.join(HOME, '.claude'), ...extraDirs]
@@ -195,7 +195,7 @@ for (const p of projectPaths) {
   if (repos.has(key)) continue;
   const email = git(top, ['config', 'user.email']);
   const log = git(top, ['log', '--all', '--no-merges', `--since=${YEAR}-01-01`, `--until=${YEAR + 1}-01-01`,
-    ...(email ? [`--author=${email}`] : []), '--pretty=format:%H%x1f%aI%x1f%(trailers:key=Co-Authored-By,valueonly,separator=%x2C)%x1e']);
+    ...(emails.length ? emails : email ? [email] : []).map((e) => `--author=${e}`), '--pretty=format:%H%x1f%aI%x1f%(trailers:key=Co-Authored-By,valueonly,separator=%x2C)%x1e']);
   if (log === null) gitFailed++; // git no contestó a tiempo: se avisa, no se da por «cero commits»
   const r = { name: path.basename(top), commits: 0, ai: 0, days: new Set(),
     agentFile: ['CLAUDE.md', 'AGENTS.md', '.cursorrules', '.cursor/rules'].some((f) => fs.existsSync(path.join(top, f))),
