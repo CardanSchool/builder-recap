@@ -64,7 +64,7 @@ const CARDS = [
     hugeNum(n0(Math.max(1, n * ease(pr(t, 0.2, 0.9)))), num, M - 16, 860, size, th.fg, t, 0.15);
     if (has('torre')) sticker(nameOf('torre'), W - M + 6, 830, -4, t, 1.9, true); else if (has('reparte')) sticker(nameOf('reparte'), W - M + 6, 830, -4, t, 1.9, true);
     const e = L2(n > 1 ? tl('c3.many') : tl('c3.one'), n >= 4 ? tl('c3.office') : n > 1 ? tl('c3.multi') : tl('c3.focus'), 1000, 88, t, 0.8);
-    wk(tl('c3.wk', n1(d.toolsPerPrompt)), e + 70, t, 1.3);
+    wk(tl('c3.wk', n0(d.toolsPerPrompt)), e + 70, t, 1.3);
     // Una pastilla por sesión, con su luz encendida.
     let x = M, y = e + 160; const lanes = Math.max(1, Math.min(n, 12));
     for (let s = 0; s < lanes; s++) {
@@ -112,7 +112,7 @@ const CARDS = [
     const e = L2(tl('c5.a'), joke, 940, 88, t, 0.8);
     wk(tl('c5.wk', n0(d.activeHours)), e + 70, t, 1.3);
     let y = e + 132; const cw2 = 430;
-    [[tl('c5.days'), n0(h.claudeDays)], [tl('c5.longest'), n1(d.longestActiveHours) + ' h'], [tl('c5.msgs'), n0(d.userPrompts)]].forEach(([l, v], j) => {
+    [[tl('c5.days'), n0(h.claudeDays)], [tl('c5.longest'), n0(d.longestActiveHours) + ' h'], [tl('c5.msgs'), n0(d.userPrompts)]].forEach(([l, v], j) => {
       rect(M, y, cw2 * rise(t, 1.8 + j * 0.15, 0.5), 2, th.line); mono(l, M, y + 42, 19, th.mute, { alpha: rise(t, 1.9 + j * 0.15) }); up(v, M, y + 112, SERIF6(60), null, t, 2.0 + j * 0.15); y += 150;
     });
     // Reloj de 24 h: un radio por hora; la aguja da la vuelta y se para en la tuya.
