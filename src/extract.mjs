@@ -41,7 +41,7 @@ export function* relevantLines(file) {
   } catch { /* archivo ilegible o en uso: se cuenta lo leído hasta aquí */ } finally { try { fs.closeSync(fd); } catch {} }
 }
 
-export function collect({ year, extraDirs = [], onProgress = () => {} } = {}) {
+export function collect({ year, extraDirs = [], emails = [], reposDirs = [], onProgress = () => {} } = {}) {
 const YEAR = year || new Date().getFullYear();
 const HOME = os.homedir();
 const configDirs = [...new Set([process.env.CLAUDE_CONFIG_DIR, path.join(HOME, '.claude'), ...extraDirs]
@@ -74,6 +74,8 @@ for (const d of configDirs) {
   }
 }
 
+const cacheHasUsage = Object.keys(models).length > 0; // si el resumen trae uso por modelo, no se vuelve a contar desde las sesiones
+
 // ---------- 2 · Detalle de las sesiones que siguen en disco (≈ últimos 30 días) ----------
 const det = {
   sessions: 0, subagentRuns: 0, sessionsWithSubagents: 0, agentCalls: 0, agentTypes: {},
@@ -88,7 +90,7 @@ const GAP = 5 * 60 * 1000; // más de 5 min sin actividad no cuenta como trabajo
 
 function scanTranscript(file, isSub) {
   if (!isSub) onProgress(++scanned);
-  const stamps = []; let usedAgent = false; let cwd = null; let added = 0; let removed = 0;
+  const stamps = []; let usedAgent = false; let cwd = null; let added = 0; let removed = 0; const usageById = new Map();
   for (const line of relevantLines(file)) {
     let o; try { o = JSON.parse(line); } catch { continue; }
     if (o.timestamp) stamps.push(Date.parse(o.timestamp));
@@ -102,6 +104,8 @@ function scanTranscript(file, isSub) {
         if (o.timestamp) inc(det.promptHours, new Date(o.timestamp).getHours());
       }
     }
+    // El uso de cada mensaje se repite al hacer streaming: vale el último por id.
+    if (o.type === 'assistant' && o.message?.usage && o.message?.model && !String(o.message.model).startsWith('<')) usageById.set(o.message.id || o.uuid, { m: o.message.model, u: o.message.usage });
     if (o.type !== 'assistant') continue;
     for (const c of o.message?.content || []) {
       if (c.type !== 'tool_use') continue;
@@ -127,6 +131,12 @@ function scanTranscript(file, isSub) {
       }
     }
   }
+  // Tokens y días desde las sesiones: stats-cache.json deja de actualizarse en versiones recientes de Claude Code.
+  if (!cacheHasUsage) for (const { m, u } of usageById.values()) {
+    const x = (models[m] ||= { in: 0, out: 0, cacheRead: 0, cacheWrite: 0 });
+    x.in += u.input_tokens || 0; x.out += u.output_tokens || 0; x.cacheRead += u.cache_read_input_tokens || 0; x.cacheWrite += u.cache_creation_input_tokens || 0;
+  }
+  for (const t of stamps) days[dayOf(t)] ||= { messages: 0, sessions: 0, tools: 0 };
   det.linesAdded += added; det.linesRemoved += removed;
   if (!stamps.length) return;
   stamps.sort((a, b) => a - b);
@@ -170,6 +180,17 @@ for (const d of configDirs) {
   det.parallelDays = Object.values(dayMax).filter((n) => n >= 2).length;
 }
 
+// ---------- 2b · Días con Codex (solo fechas) ----------
+// Sesiones de Codex que siguen en disco como .jsonl (las antiguas están comprimidas y no se leen). Se saltan las que lanza otra
+// herramienta (originator codex_exec) y las de subagentes: solo cuentan los días en que tú trabajaste con Codex.
+const codexDays = new Set();
+{
+  const codexHome = process.env.CODEX_HOME || path.join(HOME, '.codex');
+  const firstLine = (f) => { let fd; try { fd = fs.openSync(f, 'r'); const b = Buffer.allocUnsafe(1 << 20); const n = fs.readSync(fd, b, 0, b.length, 0); const i = b.indexOf(10); return i > 0 || n < b.length ? b.toString('utf8', 0, i > 0 ? i : n) : ''; } catch { return ''; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch {} } };
+  const walk = (d) => { let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of es) { const q = path.join(d, e.name); if (e.isDirectory()) walk(q); else if (e.name.endsWith('.jsonl')) { try { const o = JSON.parse(firstLine(q)); const m = o.payload || {}; if (o.type === 'session_meta' && m.originator !== 'codex_exec' && typeof m.source !== 'object') { const t = m.timestamp || o.timestamp; if (t) codexDays.add(dayOf(t)); } } catch { /* línea ilegible */ } } } };
+  for (const sub of ['sessions', 'archived_sessions']) walk(path.join(codexHome, sub));
+}
+
 // ---------- 3 · Proyectos: lista de Claude Code + git de cada uno ----------
 const projectPaths = new Set();
 for (const f of [...configDirs.map((d) => path.join(d, '.claude.json')), path.join(HOME, '.claude.json')]) {
@@ -177,6 +198,8 @@ for (const f of [...configDirs.map((d) => path.join(d, '.claude.json')), path.jo
   for (const p of Object.keys(j?.projects || {})) projectPaths.add(path.resolve(p));
 }
 for (const p of Object.keys(det.projects)) projectPaths.add(path.resolve(p));
+// Carpetas con tus repos (--repos-dir): cada subcarpeta con .git cuenta, aunque no la hayas abierto con Claude Code.
+for (const base of reposDirs) { try { for (const n of fs.readdirSync(path.resolve(base))) { const q = path.join(path.resolve(base), n); if (fs.existsSync(path.join(q, '.git'))) projectPaths.add(q); } } catch { /* carpeta ilegible: se salta */ } }
 
 const git = (cwd, args) => {
   try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 180000, maxBuffer: 256 * 1024 * 1024 }).trim(); }
@@ -195,7 +218,7 @@ for (const p of projectPaths) {
   if (repos.has(key)) continue;
   const email = git(top, ['config', 'user.email']);
   const log = git(top, ['log', '--all', '--no-merges', `--since=${YEAR}-01-01`, `--until=${YEAR + 1}-01-01`,
-    ...(email ? [`--author=${email}`] : []), '--pretty=format:%H%x1f%aI%x1f%(trailers:key=Co-Authored-By,valueonly,separator=%x2C)%x1e']);
+    ...[...new Set([email, ...emails].filter(Boolean))].map((e) => `--author=${e}`), '--pretty=format:%H%x1f%aI%x1f%(trailers:key=Co-Authored-By,valueonly,separator=%x2C)%x1e']);
   if (log === null) gitFailed++; // git no contestó a tiempo: se avisa, no se da por «cero commits»
   const r = { name: path.basename(top), commits: 0, ai: 0, days: new Set(),
     agentFile: ['CLAUDE.md', 'AGENTS.md', '.cursorrules', '.cursor/rules'].some((f) => fs.existsSync(path.join(top, f))),
@@ -229,7 +252,7 @@ for (const d of configDirs) {
 
 // ---------- 5 · Derivados ----------
 const inYear = (d) => d.startsWith(String(YEAR));
-const activeDates = new Set([...Object.keys(days), ...Object.keys(commitDays)].filter(inYear));
+const activeDates = new Set([...Object.keys(days), ...Object.keys(commitDays), ...codexDays].filter(inYear));
 const sorted = [...activeDates].sort();
 let streak = 0; let best = 0; let bestEnd = null; let prev = null;
 for (const d of sorted) {
@@ -279,6 +302,7 @@ const out = {
     tokens: { out: sum(models, (m) => m.out), in: sum(models, (m) => m.in), cacheRead: sum(models, (m) => m.cacheRead), cacheWrite: sum(models, (m) => m.cacheWrite) },
     models: Object.entries(models).map(([k, m]) => ({ k, ...m })).filter((m) => m.out > 0).sort((a, b) => b.out - a.out),
     claudeDays: Object.keys(days).filter(inYear).length,
+    codexDays: [...codexDays].filter(inYear).length,
     cost: { usd: Math.round(costUsd), perActiveDay: Math.round(perDay), band, ref: REF, unpricedOutTokens: unpriced },
   },
   git: {

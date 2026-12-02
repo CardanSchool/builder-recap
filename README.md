@@ -63,6 +63,8 @@ publica como foto sin salir de la página. Con muchas sesiones guardadas puede t
 | `--local` | Guardar las tarjetas en un archivo y verlas sin conexión, en vez de en la web |
 | `--out <archivo>` | Con `--local`, dónde guardar el HTML |
 | `--no-open` | No abrir el navegador |
+| `--email <correo>` | Contar también los commits de otro correo de git, por ejemplo el de tu cuenta personal (se puede repetir) |
+| `--repos-dir <ruta>` | Contar también los repos de git de una carpeta (por defecto, solo los que abriste con Claude Code; se puede repetir) |
 | `--names` | Incluir los nombres de tus repos (por defecto no salen) |
 | `--lang es\|en` | Idioma de las tarjetas (por defecto, el de tu sistema) |
 
@@ -131,6 +133,7 @@ subida de la tarjeta al publicar.
 | Dato | Fuente |
 |---|---|
 | Días, sesiones, tokens por modelo | El resumen que guarda Claude Code (`stats-cache.json`) |
+| Días con Codex | Las sesiones de Codex que siguen en disco (`~/.codex`, o `CODEX_HOME`); solo se lee la fecha de inicio y se saltan las que lanza otra herramienta. Las comprimidas no se leen |
 | Sesiones en paralelo, subagentes, skills, conectores, tu mejor hora | Las sesiones que Claude Code conserva en tu equipo (por defecto, los últimos 30 días) |
 | Proyectos y commits | `git log` de los proyectos que has abierto con Claude Code, solo tus commits del año |
 | Commits «con un agente» | Los que llevan la firma `Co-Authored-By` de un agente |

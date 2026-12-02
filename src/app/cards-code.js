@@ -37,7 +37,7 @@ const CARDS = [
     const ly = 1262 + 2 * 7 * pitch + 22 + 34, la = rise(t, 3.6, 0.4);
     rect(M, ly - 18, 18, 18, th.fg, la); mono(tl('c1.built'), M + 28, ly, 19, th.mute, { alpha: la }); rect(M + 220, ly - 18, 18, 18, th.acc, la); mono(tl('c1.streak'), M + 248, ly, 19, th.mute, { alpha: la });
   } },
-  { dur: 6.2, sources: [tl('c2.src')], draw(t, th, clock) {
+  { dur: 8.2, sources: [tl('c2.src')], draw(t, th, clock) {
     dotLabel(tl('c2.lbl'), 312, th, t);
     hugeNum(n0(g.commits * ease(pr(t, 0.2, 1.1))), n0(g.commits), M - 20, 860, fitS(n0(g.commits), 960, 640), th.fg, t, 0.15);
     if (has('git')) tape(800, 3, th.acc, [[nameOf('git'), on(th.acc)]], t, 1.4, clock, 26);
@@ -48,13 +48,15 @@ const CARDS = [
     const mx = Math.max(...rows.map((r) => r[1])), hs = [84, 66, 54, 42, 38], cols = [th.acc, th.fg, mixc(th.fg, th.bg, 0.25), mixc(th.fg, th.bg, 0.62), mixc(th.fg, th.bg, 0.78)];
     let y = e + 70;
     rows.forEach(([name, v], i) => {
-      const k = pr(t, 1.7 + i * 0.18, 0.5), w = Math.max(380, (W - M) * (v / mx)) * ease(k), hh = hs[i] || 36; if (k <= 0) { y += hh + 12; return; }
+      // La barra nunca es más corta que su nombre (con --names, uno largo se salía y pisaba la cifra).
+      const hh0 = hs[i] || 36, fs0 = hh0 > 60 ? 34 : hh0 > 50 ? 28 : 24; ctx.save(); ctx.font = '600 ' + fs0 + 'px ' + SERIF; const need = M + ctx.measureText(name).width + 24 + 120; ctx.restore();
+      const k = pr(t, 1.7 + i * 0.18, 0.5), w = Math.max(380, need, (W - M) * (v / mx)) * ease(k), hh = hs[i] || 36; if (k <= 0) { y += hh + 12; return; }
       rect(0, y, w, hh, cols[i] || cols[4]); const fg = on(cols[i] || cols[4]), fs = hh > 60 ? 34 : hh > 50 ? 28 : 24;
       ctx.save(); ctx.globalAlpha *= clamp(k * 2); text(name, M, y + hh / 2 + fs * 0.36, '600 ' + fs + 'px ' + SERIF, fg); mono(n0(v), w - 24, y + hh / 2 + 8, Math.max(18, fs * 0.72), fg, { align: 'right', track: 0.04, weight: 700 }); ctx.restore();
       hit(1.7 + i * 0.18 + 0.3, 2); y += hh + 12;
     });
   } },
-  { dur: 6.2, sources: [tl('c3.src')], draw(t, th, clock) {
+  { dur: 7.7, sources: [tl('c3.src')], draw(t, th, clock) {
     dotLabel(tl('c3.lbl'), 312, th, t);
     const n = d.maxParallel, size = 640, num = n0(n);
     // Las sesiones, como ecos del número que salen de detrás: una por cada agente a la vez.
@@ -64,7 +66,7 @@ const CARDS = [
     hugeNum(n0(Math.max(1, n * ease(pr(t, 0.2, 0.9)))), num, M - 16, 860, size, th.fg, t, 0.15);
     if (has('torre')) sticker(nameOf('torre'), W - M + 6, 830, -4, t, 1.9, true); else if (has('reparte')) sticker(nameOf('reparte'), W - M + 6, 830, -4, t, 1.9, true);
     const e = L2(n > 1 ? tl('c3.many') : tl('c3.one'), n >= 4 ? tl('c3.office') : n > 1 ? tl('c3.multi') : tl('c3.focus'), 1000, 88, t, 0.8);
-    wk(tl('c3.wk', n1(d.toolsPerPrompt)), e + 70, t, 1.3);
+    wk(tl('c3.wk', n0(d.toolsPerPrompt)), e + 70, t, 1.3);
     // Una pastilla por sesión, con su luz encendida.
     let x = M, y = e + 160; const lanes = Math.max(1, Math.min(n, 12));
     for (let s = 0; s < lanes; s++) {
@@ -104,7 +106,7 @@ const CARDS = [
       y += hh + 44;
     });
   } },
-  { dur: 6.2, sources: [tl('c5.src')], draw(t, th, clock) {
+  { dur: 7.2, sources: [tl('c5.src')], draw(t, th, clock) {
     dotLabel(tl('c5.lbl'), 312, th, t);
     hugeNum(peak + ':00', peak + ':00', M - 12, 700, fitS(peak + ':00', 920, 470), th.fg, t, 0.15);
     tape(770, -5, th.fg, [[tl('c5.peak'), th.bg], [peak + ':00', th.acc === th.fg ? th.bg : th.acc], [tl('c5.yourPeak'), th.bg]], t, 0.9, clock, 24);
@@ -112,7 +114,7 @@ const CARDS = [
     const e = L2(tl('c5.a'), joke, 940, 88, t, 0.8);
     wk(tl('c5.wk', n0(d.activeHours)), e + 70, t, 1.3);
     let y = e + 132; const cw2 = 430;
-    [[tl('c5.days'), n0(h.claudeDays)], [tl('c5.longest'), n1(d.longestActiveHours) + ' h'], [tl('c5.msgs'), n0(d.userPrompts)]].forEach(([l, v], j) => {
+    [[tl('c5.days'), n0(h.claudeDays)], [tl('c5.longest'), n0(d.longestActiveHours) + ' h'], [tl('c5.msgs'), n0(d.userPrompts)]].forEach(([l, v], j) => {
       rect(M, y, cw2 * rise(t, 1.8 + j * 0.15, 0.5), 2, th.line); mono(l, M, y + 42, 19, th.mute, { alpha: rise(t, 1.9 + j * 0.15) }); up(v, M, y + 112, SERIF6(60), null, t, 2.0 + j * 0.15); y += 150;
     });
     // Reloj de 24 h: un radio por hora; la aguja da la vuelta y se para en la tuya.
@@ -125,7 +127,7 @@ const CARDS = [
     hit(3.4, 4);
     for (const i of [0, 6, 12, 18]) { const a = ang(i), r = r0 - 44; mono(i + (i ? '' : ' h'), cx + Math.cos(a) * r, cy + Math.sin(a) * r + 7, 18, th.mute, { align: 'center', track: 0, raw: true, alpha: rise(t, 1.8) }); }
   } },
-  { dur: 7.2, R: 3.6, sources: [tl('c6.src')], draw(t, th, clock) {
+  { dur: 8.7, R: 3.6, sources: [tl('c6.src')], draw(t, th, clock) {
     const a = archNow(), R = this.R;
     dotLabel(tl('youWere', D.year), 312, th, t);
     wire(870, 900, 330, 470, th.acc, t, clock + (t < R ? t * t * 0.8 : R * R * 0.8));

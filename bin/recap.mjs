@@ -12,11 +12,13 @@ import { publicData } from '../src/sanitize.mjs';
 import { buildPage, packData, webRecap } from '../src/build.mjs';
 
 const args = process.argv.slice(2);
-const opt = { year: new Date().getFullYear(), dirs: [], out: null, open: true, names: false, local: false, web: null, lang: '' };
+const opt = { year: new Date().getFullYear(), dirs: [], emails: [], reposDirs: [], out: null, open: true, names: false, local: false, web: null, lang: '' };
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--year') opt.year = Number(args[++i]);
   else if (a === '--config-dir') opt.dirs.push(args[++i]);
+  else if (a === '--email') opt.emails.push(args[++i]);
+  else if (a === '--repos-dir') opt.reposDirs.push(args[++i]);
   else if (a === '--out') opt.out = args[++i];
   else if (a === '--no-open') opt.open = false;
   else if (a === '--names') opt.names = true;
@@ -33,6 +35,8 @@ const T = {
     help: ['Uso: builder-recap [opciones]', '',
       '  --year <año>          Año a resumir (por defecto, el actual)',
       '  --config-dir <ruta>   Otra carpeta de configuración de Claude Code (se puede repetir)',
+      '  --email <correo>      Contar también los commits de este correo de git (se puede repetir)',
+      '  --repos-dir <ruta>    Contar también los repos de git que haya dentro de esta carpeta (se puede repetir)',
       '  --lang <es|en>        Idioma de las tarjetas (por defecto, el del sistema)',
       '  --local               Guardar las tarjetas en un archivo en vez de abrirlas en la web (sin conexión)',
       '  --out <archivo>       Con --local, dónde guardar el HTML (por defecto, tu carpeta de usuario)',
@@ -55,6 +59,8 @@ const T = {
     help: ['Usage: builder-recap [options]', '',
       '  --year <year>         Year to summarise (default: the current one)',
       '  --config-dir <path>   Another Claude Code configuration folder (can be repeated)',
+      '  --email <address>     Also count commits by this git email (can be repeated)',
+      '  --repos-dir <path>    Also count the git repos inside this folder (can be repeated)',
       '  --lang <es|en>        Language of the cards (default: the system\'s)',
       '  --local               Save the cards to a file instead of opening them on the web (offline)',
       '  --out <file>          With --local, where to save the HTML (default: your home folder)',
@@ -85,7 +91,7 @@ console.log(T.intro);
 const tty = process.stdout.isTTY;
 const started = Date.now();
 const data = collect({
-  year: opt.year, extraDirs: opt.dirs,
+  year: opt.year, extraDirs: opt.dirs, emails: opt.emails, reposDirs: opt.reposDirs,
   onProgress: (n) => { if (tty && n % 5 === 0) process.stdout.write('\r' + T.reading(n)); },
 });
 if (tty) process.stdout.write('\r' + ' '.repeat(50) + '\r');
