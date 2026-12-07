@@ -7,7 +7,9 @@
 // · Descargar la imagen o el vídeo y copiar la imagen.
 const $s = (id) => document.getElementById(id);
 const CODE = typeof kitFrame === 'function'; // edición Claude Code: estilos y tarjeta resumen
-const NAMES = CODE && CARDS.length === 8 ? tl('s.names') : CARDS.map((_, i) => tl('s.card', i + 1));
+// Una edición puede traer su tarjeta resumen (EDITION_SUMMARY), los nombres de sus tarjetas y el título de la hoja.
+const LIVE = D.edition === 'live';
+const NAMES = CODE && CARDS.length === 8 ? tl(LIVE ? 'lv.s.names' : 's.names') : CARDS.map((_, i) => tl('s.card', i + 1));
 const SH = { card: CODE ? 'resumen' : CARDS.length - 1, step: 'start', msg: '', blob: null, link: null, text: '', busy: '', postUrl: '' };
 const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] })); } catch { return false; } };
 const isPhone = () => matchMedia('(pointer: coarse)').matches;
@@ -16,6 +18,7 @@ const shareText = () => (typeof CAPTION_LI === 'function' ? CAPTION_LI() : CAPTI
 // La tarjeta resumen (edición Claude Code): todo en una, pensada para publicar. Colores según el estilo.
 const SUMC = { alterna: ['#1A1714', '#F2EDE6', '#E8824D', '#A3988F'], tinta: ['#1A1714', '#F2EDE6', '#E8824D', '#A3988F'], crema: ['#F2EDE6', '#1A1714', '#C4693A', '#6B6560'], naranja: ['#E8824D', '#1A1714', '#F2EDE6', '#5A2E18'] };
 function summaryCard(w, h) { // ojo: aquí `h` es el alto; los datos de historia van por D.history
+  if (typeof EDITION_SUMMARY === 'function') return EDITION_SUMMARY(w, h);
   const k = document.createElement('canvas'); k.width = w; k.height = h; const c = k.getContext('2d');
   const [bg, fg, acc, mute] = SUMC[S.style] || SUMC.alterna, M = 84, tall = h > w * 1.5, oy = tall ? 250 : 0;
   const mo = (t, x, y, size, col, o = {}) => { c.save(); c.font = (o.w || 400) + ' ' + size + 'px ' + MONO; try { c.letterSpacing = size * (o.tr ?? 0.16) + 'px'; } catch {} c.fillStyle = col; c.textAlign = o.al || 'left'; c.fillText(o.raw ? t : UP(t), x, y); c.restore(); };
@@ -54,6 +57,7 @@ function summaryCard(w, h) { // ojo: aquí `h` es el alto; los datos de historia
 // El resumen en horizontal (1200 × 630): la vista previa del enlace en LinkedIn, que la enseña a todo el ancho del post y
 // siempre apaisada. Letra grande: en el feed del móvil se ve a unos 350 px de ancho.
 function summaryWide() {
+  if (typeof EDITION_SUMMARY === 'function') return cardWide(EDITION_SUMMARY(1080, 1350));
   const w = 1200, ht = 630, k = document.createElement('canvas'); k.width = w; k.height = ht; const c = k.getContext('2d');
   const [bg, fg, acc, mute] = SUMC[S.style] || SUMC.alterna, M = 64, split = 690;
   const mo = (t, x, y, size, col, o = {}) => { c.save(); c.font = (o.w || 400) + ' ' + size + 'px ' + MONO; try { c.letterSpacing = size * 0.14 + 'px'; } catch {} c.fillStyle = col; c.textAlign = o.al || 'left'; c.fillText(UP(t), x, y); c.restore(); };
@@ -86,7 +90,7 @@ function cardWide(img) {
   x.fillStyle = '#1A1714'; x.fillRect(0, 0, 1200, 630);
   const hh = 570, ww = Math.round((hh * img.width) / img.height); x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 30; x.drawImage(img, 1200 - ww - 60, 30, ww, hh); x.restore();
   const tx = 70, maxW = 1200 - ww - 60 - tx - 50, name = archNow().a; let size = 76;
-  x.fillStyle = '#E8824D'; x.font = '700 22px ' + MONO; x.fillText('BUILDER RECAP · ' + D.year, tx, 150);
+  x.fillStyle = '#E8824D'; x.font = '700 22px ' + MONO; x.fillText('BUILDER RECAP · ' + (LIVE ? 'LIVE' : D.year), tx, 150);
   x.fillStyle = '#F2EDE6'; for (; size > 40; size -= 4) { x.font = '700 ' + size + 'px ' + SERIF; if (x.measureText(name).width <= maxW) break; }
   x.fillText(name, tx, 150 + size + 30);
   x.font = '700 22px ' + MONO; x.fillStyle = '#E8824D'; x.fillText(tl('sum.wideYours'), tx, 540);
@@ -124,7 +128,7 @@ function draw() {
   const close = '<button class="x" data-go="close" aria-label="' + esc(tl('s.close')) + '">×</button>';
   let m = '';
   if (SH.step === 'start') {
-    m = close + '<h2 id="pub-title">' + tl('s.title') + '</h2><p class="sub">' + tl('s.sub') + '</p>'
+    m = close + '<h2 id="pub-title">' + tl(LIVE ? 'lv.s.title' : 's.title') + '</h2><p class="sub">' + tl('s.sub') + '</p>'
       + '<p class="lbl">' + tl('s.what') + '</p><div class="pick">' + thumbs.map(([k, n, src]) => '<button data-card="' + k + '" aria-pressed="' + (String(k) === String(SH.card)) + '"><img src="' + src + '" alt=""><span>' + esc(n) + '</span></button>').join('') + '</div>'
       + (typeof STYLES !== 'undefined' ? '<p class="lbl">' + tl('s.style') + '</p><div class="styles">' + Object.entries(STYLES).map(([k, s2]) => '<button data-style="' + k + '" aria-pressed="' + (k === S.style) + '"><span class="sw" style="background:linear-gradient(135deg,' + s2.dark.bg + ' 50%,' + s2.light.bg + ' 50%)"><i style="background:' + s2.dark.acc + '"></i></span>' + esc(s2.name) + '</button>').join('') + '</div>' : '')
       + '<div class="nets"><button class="li" data-go="li"><b>in</b> ' + tl('s.li') + '</button><button class="ig" data-go="ig"><b>IG</b> Instagram</button></div>'

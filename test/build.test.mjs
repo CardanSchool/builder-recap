@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPage } from '../src/build.mjs';
 import { publicData } from '../src/sanitize.mjs';
+import { liveSample } from './live-sample.mjs';
 
 const sample = {
   year: 2026, user: 'ana', generatedAt: 'x', setup: { ownSkills: 3 }, sources: { repos: 2 },
@@ -13,7 +14,7 @@ const sample = {
 };
 
 test('cada script de las dos páginas se puede compilar', () => {
-  for (const [name, html] of [['chat', buildPage('chat')], ['code', buildPage('code', publicData(sample))], ['web', buildPage('web')]]) {
+  for (const [name, html] of [['chat', buildPage('chat')], ['code', buildPage('code', publicData(sample))], ['web', buildPage('web')], ['live', buildPage('live', liveSample())], ['live-web', buildPage('live-web')]]) {
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
     assert.ok(scripts.length >= 2, `${name}: faltan scripts`);
     scripts.forEach((code, i) => assert.doesNotThrow(() => new Function(code), `${name}: el script ${i + 1} tiene un error de sintaxis`));
@@ -36,5 +37,14 @@ test('la música va incrustada en las tres páginas, sin URL y con un peso razon
   assert.ok(b64, 'src/app/music.js tiene que llevar window.MUSIC en base64: node src/music.mjs <tema.mp3>');
   assert.ok(Buffer.from(b64.slice(0, 8), 'base64').toString('latin1').startsWith('ID3') || Buffer.from(b64.slice(0, 4), 'base64')[0] === 0xff, 'tiene que ser un MP3');
   assert.ok(b64.length < 1.2e6, 'la música no debe pasar de ~1,2 MB en base64: bájale el bitrate en src/music.mjs');
-  for (const html of [buildPage('chat'), buildPage('code', publicData(sample)), buildPage('web')]) assert.ok(html.includes(b64.slice(0, 200)), 'falta la música en una página');
+  for (const html of [buildPage('chat'), buildPage('code', publicData(sample)), buildPage('web'), buildPage('live-web')]) assert.ok(html.includes(b64.slice(0, 200)), 'falta la música en una página');
+});
+
+test('la edición Live que sirve la web lleva un solo hueco para las cifras, y las incrustadas no cierran el script', async () => {
+  const { LIVE_DATA_SLOT, jsonForScript } = await import('../src/build.mjs');
+  const html = buildPage('live-web');
+  assert.equal(html.split(LIVE_DATA_SLOT).length, 2, 'el hueco tiene que salir una vez');
+  assert.ok(!jsonForScript({ user: '</script><script>alert(1)</script>' }).includes('<'), 'los datos no pueden llevar «<» sin escapar');
+  assert.ok(html.includes('window.CARDIN = '), 'lleva a Cardin incrustado');
+  assert.ok(!buildPage('web').includes('window.CARDIN = '), 'Cardin solo va en la edición Live');
 });

@@ -226,8 +226,13 @@ npm run build    # regenera docs/index.html (la edición chat), docs/prompt.txt 
 
 Sin dependencias.
 
+Hay una tercera edición, **Live**, que no se hace desde aquí: la web de Cardan School se la enseña a quien termina el AI
+Product Engineer Path · Live, con sus recuentos de la plataforma (horas de clase, vídeos, trainings, exámenes y su
+ritmo). Sus tarjetas están en `src/app/cards-live.js` y `src/app/style-live.js`; la web las monta con
+`node src/build.mjs --live-module <archivo.ts>`.
+
 ## Licencia
 
 Código bajo licencia [MIT](LICENSE). Tipografías Inter, Source Serif 4 y Space Mono, incrustadas bajo licencia SIL
-OFL 1.1 ([`licenses/`](licenses)). Los logos y la música (`src/app/music.js`) son de Cardan School y no entran en la
-licencia MIT.
+OFL 1.1 ([`licenses/`](licenses)). Los logos, la música (`src/app/music.js`) y Cardin, la mascota (`src/app/cardin.js`), son de
+Cardan School y no entran en la licencia MIT.

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { publicData } from '../src/sanitize.mjs';
 import { buildPage, promptText, REPO, SITE, OG_IMAGE, LICENSE_URL, faq } from '../src/build.mjs';
+import { liveSample } from './live-sample.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sample = () => ({
@@ -48,7 +49,7 @@ const LINKS = new Set(['https://www.cardanschool.com/api/recap/share', OLD_API, 
   'https://twitter.com/intent/tweet?text=', 'https://wa.me/?text=', 'https://www.facebook.com/sharer/sharer.php?u=',
   'https://' + REPO, SITE, SITE + '#d=', 'https://schema.org', OG_IMAGE, LICENSE_URL]);
 test('las páginas solo envían algo al compartir (a SHARE_API); el resto son enlaces para pulsar, de una lista cerrada', () => {
-  for (const html of [buildPage('chat'), buildPage('code', publicData(sample())), buildPage('web')]) {
+  for (const html of [buildPage('chat'), buildPage('code', publicData(sample())), buildPage('web'), buildPage('live', liveSample()), buildPage('live-web')]) {
     const urls = html.match(/https?:\/\/[^\s"'<>)`]+/g) || [];
     for (const u of urls) assert.ok(LINKS.has(u), `enlace fuera de la lista: ${u}`);
     const loads = html.replace(/<link rel="canonical" href="[^"]+">/, '');

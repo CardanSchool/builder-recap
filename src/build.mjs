@@ -3,8 +3,12 @@
 //                               las cifras del `#d=` y comparte desde ahí mismo (LinkedIn se publica en la página)
 //   buildPage('code', datos)  → la misma edición en un archivo, con los datos dentro (`--local`, sin conexión)
 //   buildPage('chat')         → la edición chat, que recibe los datos cuando la persona pega la respuesta
+//   buildPage('live', datos)  → la edición Live (AI Product Engineer Path · Live) con los datos dentro (pruebas)
+//   buildPage('live-web')     → la edición Live como la sirve la web de Cardan School: el servidor pone las cifras del
+//                               alumno (con su sesión) en el hueco LIVE_DATA_SLOT; no viajan en la dirección
 // `node src/build.mjs` regenera `docs/index.html` (la edición chat) y `docs/prompt.txt` y `docs/prompt-en.txt` (su prompt).
 // `node src/build.mjs --web-module <archivo.ts>` escribe la página web como módulo para el repo del curso.
+// `node src/build.mjs --live-module <archivo.ts>` escribe la edición Live para el repo del curso (LIVE_RECAP_HTML).
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import path from 'node:path';
@@ -88,17 +92,27 @@ const WEB_BOOT = `(async () => {
   window.startRecap();
 })();`;
 
+// Edición Live: la web pone las cifras del alumno en este hueco (con jsonForScript). Sin rellenar, la página dice que
+// no hay recap.
+export const LIVE_DATA_SLOT = '/*LIVE_DATA*/null';
+export const jsonForScript = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
+const LIVE_BOOT = `window.RECAP = ${LIVE_DATA_SLOT};
+if (window.RECAP) window.startRecap();
+else { const p = document.createElement('p'); p.style.cssText = 'max-width:520px;margin:20vh auto;padding:0 16px;font:18px/1.5 Inter,system-ui,sans-serif;color:#F2EDE6'; p.textContent = tl('lv.web.empty'); document.body.innerHTML = ''; document.body.appendChild(p); }`;
+
 export function buildPage(edition, data) {
-  const web = edition === 'web';
-  if (web) edition = 'code';
+  const web = edition === 'web' || edition === 'live-web';
+  const live = edition === 'live' || edition === 'live-web';
+  if (edition === 'web') edition = 'code';
   const chat = edition === 'chat';
-  // Las piezas comparten ámbito: se juntan, en este orden, dentro de una sola función.
-  const engine = ["window.startRecap = () => {\n'use strict';", `const WEB = ${web};`, rd('engine-core.js'), rd(chat ? 'level-chat.js' : 'level-code.js'), rd('pieces.js'), rd('final-card.js'),
-    chat ? '' : rd('style-kit.js'), rd(chat ? 'cards-chat.js' : 'cards-code.js'), rd('engine-run.js'), rd('share.js'), '};'].join('\n');
+  // Las piezas comparten ámbito: se juntan, en este orden, dentro de una sola función. La edición Live trae su nivel
+  // dentro de cards-live.js y su estilo (style-live.js) encima del kit.
+  const engine = ["window.startRecap = () => {\n'use strict';", `const WEB = ${web};`, rd('engine-core.js'), live ? '' : rd(chat ? 'level-chat.js' : 'level-code.js'), rd('pieces.js'), rd('final-card.js'),
+    chat ? '' : rd('style-kit.js'), live ? rd('style-live.js') : '', rd(live ? 'cards-live.js' : chat ? 'cards-chat.js' : 'cards-code.js'), rd('engine-run.js'), rd('share.js'), '};'].join('\n');
   const boot = chat ? rd('chat-prompt.js') + '\n' + rd('chat-parse.js') + '\n' + rd('chat-boot.js')
-    : web ? WEB_BOOT : `window.RECAP = ${JSON.stringify(data).replace(/</g, '\u003c')};\nwindow.startRecap();`;
+    : edition === 'live-web' ? LIVE_BOOT : web ? WEB_BOOT : `window.RECAP = ${jsonForScript(data)};\nwindow.startRecap();`;
   // El título va en español en el HTML (buscadores) y lo cambia i18n.js al idioma de la página.
-  const tkey = chat ? 'title.chat' : web ? 'title.web' : 'title.code';
+  const tkey = live ? 'title.live' : chat ? 'title.chat' : web ? 'title.web' : 'title.code';
   return rd('shell.html')
     .replace('<!--TKEY-->', tkey)
     .replace('<!--TITLE-->', () => new Function(`${rd('i18n.js')}; return I18N.es[${JSON.stringify(tkey)}];`)())
@@ -107,7 +121,7 @@ export function buildPage(edition, data) {
     .replace('/*EXTRA-CSS*/', () => (chat ? rd('chat-intro.css') : ''))
     .replace('<!--INTRO-->', () => (chat ? rd('chat-intro.html').replace('<!--PROMPT-->', () => esc(promptText().trimEnd())) : ''))
     .replace('<!--AGAIN-->', () => (chat ? '<button id="again" data-i="ui.again">Empezar de nuevo</button>' : ''))
-    .replace('<!--SCRIPTS-->', () => [script(rd('assets.js')), script(opt('music.js')), script(rd('i18n.js')), script(engine), script(boot)].join('\n'))
+    .replace('<!--SCRIPTS-->', () => [script(rd('assets.js')), script(opt('music.js')), live ? script(rd('cardin.js')) : '', script(rd('i18n.js')), script(engine), script(boot)].filter(Boolean).join('\n'))
     .replaceAll('__REPO__', REPO).replaceAll('__SITE__', SITE);
 }
 
@@ -117,6 +131,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const head = '// Generado por `node src/build.mjs --web-module` en el repo CardanSchool/builder-recap. No editar a mano.';
   fs.writeFileSync(file, [head, 'export const RECAP_HTML = ' + JSON.stringify(buildPage('web')) + ';', ''].join('\n'));
   console.log(`Página web → ${file} (${Math.round(fs.statSync(file).size / 1024)} KB)`);
+} else if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === '--live-module') {
+  // La edición Live, como módulo TypeScript para el repo del curso: la sirve la web con las cifras del alumno en el hueco.
+  const file = path.resolve(process.argv[3]);
+  const head = '// Generado por `node src/build.mjs --live-module` en el repo CardanSchool/builder-recap. No editar a mano.';
+  fs.writeFileSync(file, [head, 'export const LIVE_RECAP_HTML = ' + JSON.stringify(buildPage('live-web')) + ';', 'export const LIVE_DATA_SLOT = ' + JSON.stringify(LIVE_DATA_SLOT) + ';', ''].join('\n'));
+  console.log(`Edición Live → ${file} (${Math.round(fs.statSync(file).size / 1024)} KB)`);
 } else if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const out = path.join(here, '..', 'docs', 'index.html');
   fs.mkdirSync(path.dirname(out), { recursive: true });

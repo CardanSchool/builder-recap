@@ -47,7 +47,7 @@ test('todas las claves que usan las piezas existen en el diccionario', () => {
 
 // Lo que se pinta pasa por tl(): fuera del diccionario no puede quedar una frase en español en las piezas que pintan.
 test('no quedan frases en español fuera del diccionario', () => {
-  const files = ['cards-code.js', 'level-code.js', 'cards-chat.js', 'level-chat.js', 'final-card.js', 'share.js', 'engine-run.js', 'engine-core.js', 'style-kit.js', 'pieces.js', 'chat-boot.js', 'chat-parse.js'];
+  const files = ['cards-code.js', 'level-code.js', 'cards-live.js', 'style-live.js', 'cards-chat.js', 'level-chat.js', 'final-card.js', 'share.js', 'engine-run.js', 'engine-core.js', 'style-kit.js', 'pieces.js', 'chat-boot.js', 'chat-parse.js'];
   // Excepciones: el ejemplo de la edición chat (datos, uno por idioma) y el valor por defecto antiguo del asistente.
   const allowed = /EXAMPLE_ES|nombre:|tema:|frase:|que:|'tu asistente'/;
   for (const f of files) {

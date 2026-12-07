@@ -58,20 +58,22 @@ function strips(i, t) {
 const st = { i: 0, t0: performance.now(), paused: false, at: 0, rec: null };
 const bar = document.getElementById('bar');
 CARDS.forEach(() => { const i = document.createElement('i'); i.appendChild(document.createElement('b')); bar.appendChild(i); });
-// Render con el marco de style-kit.js (edición Claude Code).
+// Render con el marco de style-kit.js (edición Claude Code). Una edición puede traer su propio fondo, marco y
+// transición en EDITION_SKIN (la Live, en style-live.js).
+const SKIN = typeof EDITION_SKIN !== 'undefined' ? EDITION_SKIN : null;
 function renderKit(i, t, clock) {
   const c = CARDS[i], th = TH[c.theme]; CUR_TH = th; CLOCK = clock || 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, FH);
   FX = c.fx || 1; GOV = null;
   const [dx, dy] = shakeAt(c, t); CUR_HITS = [];
   ctx.save(); ctx.translate(dx, dy);
-  kitBack(th, c, t);
-  kitFrame(th, i, t, c);
+  (SKIN ? SKIN.back : kitBack)(th, c, t);
+  (SKIN ? SKIN.frame : kitFrame)(th, i, t, c);
   ctx.save(); c.draw(t, th, clock); ctx.restore();
   ctx.restore();
   c._hits = CUR_HITS;
   if (c.over) c.over(t, th);
-  strips(i, t);
+  (SKIN ? SKIN.wipe : strips)(i, t);
 }
 function render(i, t, clock) {
   if (typeof kitFrame === 'function') return renderKit(i, t, clock);
