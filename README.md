@@ -227,8 +227,9 @@ npm run build    # regenera docs/index.html (la edición chat), docs/prompt.txt 
 Sin dependencias.
 
 Hay una tercera edición, **Live**, que no se hace desde aquí: la web de Cardan School se la enseña a quien termina el AI
-Product Engineer Path · Live, con sus recuentos de la plataforma (horas de clase, vídeos, trainings, exámenes y su
-ritmo). Sus tarjetas están en `src/app/cards-live.js` y `src/app/style-live.js`; la web las monta con
+Product Engineer Path · Live. Cuenta lo que ha aprendido: los conceptos, las capas de un producto que ya sabe montar,
+lo que ha construido, los comandos y las herramientas de las sesiones que ha hecho, y sus recuentos de la plataforma
+(directos, vídeos, trainings, exámenes y ritmo). Sus tarjetas están en `src/app/cards-live.js` y `src/app/style-live.js`; la web las monta con
 `node src/build.mjs --live-module <archivo.ts>`.
 
 ## Licencia

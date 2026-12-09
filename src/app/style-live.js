@@ -91,7 +91,7 @@ function liveBack(th, c, t) {
 }
 // Marco: ocho casillas que se marcan con ✓ (la barra de historias), cabecera y pie con la fuente.
 function liveFrame(th, i, t, c) {
-  const n = TOTAL, bs = 34, gap = 14;
+  const n = CARDS.length, bs = 34, gap = 14;
   for (let s = 0; s < n; s++) {
     const x = M + s * (bs + gap), y = 58;
     ctx.save(); ctx.strokeStyle = th.fg; ctx.globalAlpha = s <= i ? 0.9 : 0.35; ctx.lineWidth = 2.5; ctx.strokeRect(x, y, bs, bs); ctx.restore();

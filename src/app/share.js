@@ -7,9 +7,9 @@
 // · Descargar la imagen o el vídeo y copiar la imagen.
 const $s = (id) => document.getElementById(id);
 const CODE = typeof kitFrame === 'function'; // edición Claude Code: estilos y tarjeta resumen
-// Una edición puede traer su tarjeta resumen (EDITION_SUMMARY), los nombres de sus tarjetas y el título de la hoja.
+// Una edición puede traer su tarjeta resumen (EDITION_SUMMARY), los nombres de sus tarjetas (EDITION_NAMES) y el título de la hoja.
 const LIVE = D.edition === 'live';
-const NAMES = CODE && CARDS.length === 8 ? tl(LIVE ? 'lv.s.names' : 's.names') : CARDS.map((_, i) => tl('s.card', i + 1));
+const NAMES = typeof EDITION_NAMES === 'function' ? EDITION_NAMES() : CODE && CARDS.length === 8 ? tl('s.names') : CARDS.map((_, i) => tl('s.card', i + 1));
 const SH = { card: CODE ? 'resumen' : CARDS.length - 1, step: 'start', msg: '', blob: null, link: null, text: '', busy: '', postUrl: '' };
 const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] })); } catch { return false; } };
 const isPhone = () => matchMedia('(pointer: coarse)').matches;

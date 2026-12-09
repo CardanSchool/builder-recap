@@ -7,20 +7,20 @@
 //   hoursPer, liveHours, totalHours, sessions: [[día, mes]], attended: [i], recordings: [i] }, courses: [{ name, videos: [hechos, total],
 //   ex: [hechos, total] }], videoHours (null si no hay duraciones), questions: { asked, resolved },
 //   quiz: { answered, firstTry (0-1) }, exams: { taken, avg, best, podium }, sense: { answered, bestStreak },
-//   rhythm: { peakHour, day, activeDays, hours: [24] }, cohort: { people, exAvg, exP90, examAvg } }
+//   rhythm: { peakHour, day, activeDays, hours: [24] }, cohort: { people, exAvg, exP90, examAvg },
+//   learn: { sessions: [{ course, title, concepts: [..], built: [trainings entregados], commands: [..] }], tools: [..],
+//     layers: [{ name, detail }] } } — lo aprendido: solo las sesiones que hizo, con su temario (desde la 0.4.0).
+// `options` y `cohort` siguen llegando, pero desde la 0.4.0 ninguna tarjeta los usa.
 const SPIN = { dur: 1, turns: 1 };
 const LV = D.live, CO = D.courses, QZ = D.quiz, EXM = D.exams, SEN = D.sense, RY = D.rhythm, COH = D.cohort, DQ = D.questions;
-// Sin duraciones de los vídeos, las horas son solo las de los directos.
-const OPT = { hours: 'ambas', cmp: 'arriba', ...(D.options || {}) }; if (D.videoHours == null) OPT.hours = 'directo';
 const sumc = (f) => CO.reduce((a, c) => a + f(c), 0);
 const vidDone = sumc((c) => c.videos[0]), vidTot = sumc((c) => c.videos[1]), exDone = sumc((c) => c.ex[0]), exTot = sumc((c) => c.ex[1]);
-const pctOf = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const part = (a, b) => (b ? a / b : 0);
 const hasExam = EXM.taken > 0;
 const coursesFull = CO.filter((c) => c.videos[1] && c.videos[0] >= c.videos[1] && c.ex[0] >= c.ex[1]).length;
-const att = LV.attended.length, tot = LV.sessions.length, recs = LV.recordings.filter((i) => !LV.attended.includes(i)).length;
+const att = LV.attended.length, tot = LV.sessions.length;
 // Horas reales de los directos (el taller y el Demo Day duran más); sin ellas, una media por directo.
-const liveH = LV.liveHours ?? Math.round(att * LV.hoursPer), edH = LV.totalHours ?? Math.round(tot * LV.hoursPer), vidH = D.videoHours || 0;
+const liveH = LV.liveHours ?? Math.round(att * LV.hoursPer);
 const cap = (v, max) => clamp(v / max);
 const AXES = [
   { k: tl('lv.ax.learn'), v: 70 * part(vidDone, vidTot) + 30 * part(coursesFull, CO.length) },
@@ -44,43 +44,13 @@ const ARCH = [
   { id: 'primera', a: tl('arch.primera'), b: tl('early'), ok: peak >= 5 && peak < 10 },
   { id: 'base', a: tl('arch.base'), b: tl('pieceByPiece'), ok: true },
 ];
-const has = (id) => ARCH.find((x) => x.id === id).ok;
-const nameOf = (id) => ARCH.find((x) => x.id === id).a;
 const archNow = () => (S.arch !== 'auto' && ARCH.find((x) => x.id === S.arch)) || ARCH.find((x) => x.ok);
 const who = () => (S.user ? S.user + ' · ' : '');
 const L2LIVE = Object.fromEntries(ARCH.map((x) => [x.id, tl('lv.l2.' + x.id)]));
 
 // ---------- Tarjetas ----------
 function up(txt, x, y, font, color, t, t0, o) { _upText(txt, x, y, font, color === 'ACC' ? CUR_TH.acc : color || CUR_TH.fg, t, t0, o); }
-function L2(a, b, y, size, t, t0) { ctx.save(); ctx.font = SERIF6(size); const la = wrap(a, CW), lb = wrap(b, CW); ctx.restore(); let yy = y, j = 0;
-  for (const l of la) { up(l, M, yy, SERIF6(size), null, t, t0 + j++ * 0.12); yy += size * 1.05; }
-  for (const l of lb) { up(l, M, yy, SERIF6(size), 'ACC', t, t0 + j++ * 0.12); yy += size * 1.05; }
-  return yy - size * 1.05; }
 function wk(txt, y, t, t0) { ctx.save(); ctx.font = '400 36px ' + SANS; const ls = wrap(txt, CW); ctx.restore(); ls.forEach((l, j) => up(l, M, y + j * 48, '400 36px ' + SANS, mixc(CUR_TH.fg, CUR_TH.bg, 0.18), t, t0 + j * 0.08)); return y + (ls.length - 1) * 48; }
-// Tres cifras en fila, con su rótulo debajo.
-function stats3(cells, ry, t, t0, th) {
-  rect(M, ry, CW * rise(t, t0, 0.5), 2, th.fg);
-  cells.forEach(([v, l], j) => { const xx = M + j * (CW / 3); up(v, xx, ry + 84, SERIF6(60), null, t, t0 + 0.2 + j * 0.1); monoW(l, xx, ry + 126, 18, th.mute, CW / 3 - 24, { alpha: rise(t, t0 + 0.3 + j * 0.1) }); });
-}
-// Barras de comparación (tu edición, el 10 % de arriba y tú). La tuya sale del borde y es más gruesa.
-function cmpBars(rows, y, t, th, fmt) {
-  const mx = Math.max(...rows.map((r) => r[1])) * 1.15;
-  rows.forEach(([label, v, me], j) => {
-    const t0 = me ? 2.6 : 1.7 + j * 0.3, k = pr(t, t0, me ? 0.6 : 0.5), kk = ease(k), hh = me ? 92 : 60, ww = Math.max(8, (me ? W : W - M) * (v / mx)) * kk;
-    mono(label, M, y, 19, th.mute, { alpha: rise(t, t0 - 0.2, 0.4) }); y += 18;
-    if (k > 0) {
-      const col = me ? th.acc : j ? th.fg : mixc(th.fg, th.bg, 0.6);
-      rect(me ? 0 : M, y, ww, hh, col);
-      const val = fmt(v * Math.min(1, kk), me);
-      if (me) text(val, M + 10, y + hh / 2 + 16, SERIF6(48), on(th.acc)); else { const inside = ww > 170; mono(val, inside ? M + ww - 18 : M + ww + 16, y + hh / 2 + 8, 24, inside ? on(col) : th.fg, { align: inside ? 'right' : 'left', raw: true, weight: 700, track: 0.04 }); }
-      if (me) hit(t0 + 0.6, 10);
-    }
-    y += hh + 44;
-  });
-}
-// Comparar con la edición: siempre, nunca o solo si te deja por encima de la media («arriba»).
-const showCmp = (mine, avg) => COH.people > 1 && (OPT.cmp === 'si' || (OPT.cmp === 'arriba' && mine >= avg));
-const SRC_CMP = (mine, avg) => (showCmp(mine, avg) ? [tl('lv.src.cohort', COH.people)] : []);
 // Casillas en fila con ✓ (los trainings de un curso, las semanas del Live…).
 function boxRow(n, done, x, y, bs, gap, t, t0, th, col) {
   for (let s = 0; s < n; s++) {
@@ -90,125 +60,218 @@ function boxRow(n, done, x, y, bs, gap, t, t0, th, col) {
   }
 }
 const ACCD = () => (CUR_TH.acc === CREAM ? INKC : ORANGE); // el color del rotulador sobre el fondo de la tarjeta
+// Lo aprendido (D.learn): las sesiones que hizo, en el orden del Path, con su temario. Sin D.learn, esas tarjetas no salen.
+const LN = (() => {
+  const s = (D.learn && D.learn.sessions) || [];
+  return { sessions: s, concepts: [...new Set(s.flatMap((x) => x.concepts))], built: s.flatMap((x) => x.built), commands: [...new Set(s.flatMap((x) => x.commands || []))], layers: (D.learn && D.learn.layers) || [], tools: (D.learn && D.learn.tools) || [], first: s[0], last: s.at(-1) };
+})();
+const TOOLSET = new Set(LN.tools);
+// Texto serif partido en líneas, escrito de arriba abajo. Devuelve la y de la última línea.
+function lnLines(txt, y, size, t, t0, color, maxW = CW) {
+  ctx.save(); ctx.font = SERIF6(size); const ls = wrap(txt, maxW); ctx.restore();
+  ls.forEach((l, j) => up(l, M, y + j * size * 1.08, SERIF6(size), color, t, t0 + j * 0.12));
+  return y + (ls.length - 1) * size * 1.08;
+}
+// Rótulo mono en una línea: baja de tamaño hasta caber (nombres de curso largos).
+function lnMono(txt, x, y, size, color, maxW, o = {}) {
+  let sz = size; ctx.save(); for (; sz > 13; sz -= 1) { ctx.font = (o.weight || 400) + ' ' + sz + 'px ' + MONO; try { ctx.letterSpacing = (sz * 0.18) + 'px'; } catch {} if (ctx.measureText(UP(txt)).width <= maxW) break; } ctx.restore();
+  mono(txt, x, y, sz, color, o);
+}
+// Texto sans recortado con «…» si no cabe.
+function lnFit(txt, maxW, font) { ctx.save(); ctx.font = font; let s = txt; while (s.length > 4 && ctx.measureText(s).width > maxW) s = s.slice(0, -2); ctx.restore(); return s === txt ? s : s.trimEnd() + '…'; }
+// Curva suave hacia la derecha; la punta sigue la dirección de la curva y sale cuando el trazo llega al final.
+function lnArrow(x, y0, y1, k, col) {
+  if (k <= 0) return; const e = ease(k), cx = x + 110, cy = (y0 + y1) / 2;
+  const P = (u) => [(1 - u) * (1 - u) * x + 2 * (1 - u) * u * cx + u * u * x, (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * y1];
+  ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+  for (let s = 0; s <= 40; s++) { const [px, py] = P((s / 40) * e); s ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+  ctx.stroke();
+  if (e > 0.9) {
+    const [ex, ey] = P(e), dx = 2 * (1 - e) * (cx - x) + 2 * e * (x - cx), dy = 2 * (1 - e) * (cy - y0) + 2 * e * (y1 - cy), a = Math.atan2(dy, dx), L = 40 * clamp((e - 0.9) / 0.1);
+    ctx.beginPath(); ctx.moveTo(ex + Math.cos(a + Math.PI - 0.5) * L, ey + Math.sin(a + Math.PI - 0.5) * L); ctx.lineTo(ex, ey); ctx.lineTo(ex + Math.cos(a + Math.PI + 0.5) * L, ey + Math.sin(a + Math.PI + 0.5) * L); ctx.stroke();
+  }
+  ctx.restore();
+}
+// Sello de goma con una cifra serif grande: doble filete ajustado a la cifra, cae y se queda torcido, tinta gastada.
+function lnSeal(txt, x, y, t, t0) {
+  const k = pr(t, t0, 0.3); if (k <= 0) return; hit(t0 + 0.28, 10); const col = ACCD(), fs = 330;
+  ctx.save(); ctx.font = SERIF6(fs); const tw = ctx.measureText(txt).width, w = tw + 110, h = fs * 0.95, s = 1 + (1 - ease(k)) * 0.9;
+  ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-6 * Math.PI / 180); ctx.scale(s, s); ctx.globalAlpha *= clamp(k * 3) * 0.95;
+  ctx.strokeStyle = col; ctx.lineWidth = 9; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 22); ctx.stroke();
+  ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(-w / 2 + 16, -h / 2 + 16, w - 32, h - 32, 12); ctx.stroke();
+  ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(txt, 0, fs * 0.36);
+  ctx.fillStyle = CUR_TH.bg; for (let j = 0; j < 90; j++) { ctx.globalAlpha = 0.55; ctx.fillRect((rnd(j, 81) - 0.5) * w, (rnd(j, 82) - 0.5) * h, 3 + rnd(j, 83) * 6, 2 + rnd(j, 84) * 4); }
+  ctx.restore();
+}
+const lnCache = {}; // maqueta de la pared de conceptos, por número de conceptos
+
 const CARDS = [
-  { dur: 5.2, sources: [tl('c0.tap')], www: 'www.cardanschool.com', draw(t, th, clock) {
+  { id: 'portada', dur: 5.2, sources: [tl('c0.tap')], www: 'www.cardanschool.com', draw(t, th) {
     dotLabel(who() + 'Builder Recap · Live', 312, th, t);
     const w = lvNum(String(LV.weeks), String(LV.weeks), M, 860, 640, th.fg, t, 0.2, { seed: 2 });
     up(tl('lv.weeks'), M + w + 70, 860, SERIF6(150), 'ACC', t, 0.9);
-    // Las ocho semanas, cada una con su ✓.
     const bs = 70, gap = (CW - LV.weeks * bs) / (LV.weeks - 1);
     boxRow(LV.weeks, LV.weeks, M, 990, bs, gap, t, 1.1, th, th.acc);
     for (let s = 0; s < LV.weeks; s++) mono(tl('lv.week', s + 1), M + s * (bs + gap) + bs / 2, 1100, 18, th.mute, { align: 'center', track: 0.06, alpha: rise(t, 1.2) });
-    const e = lvL2(tl('lv.c0.a'), tl('lv.c0.b'), 1290, 100, t, 1.9);
-    wk(tl('lv.c0.wk'), e + 92, t, 2.4);
+    const e = lvL2(tl('lv.ln.cover.a'), tl('lv.ln.cover.b'), 1290, 100, t, 1.9);
+    wk(tl('lv.ln.cover.wk'), e + 92, t, 2.4);
   } },
-  { dur: 7.4, get sources() { return [OPT.hours === 'directo' ? tl('lv.c1.srcLive') : tl('lv.c1.srcBoth'), tl('lv.c1.srcAtt')]; }, draw(t, th, clock) {
-    dotLabel(tl('lv.c1.lbl'), 312, th, t);
-    const mode = OPT.hours, v = mode === 'directo' ? liveH : mode === 'video' ? vidH : liveH + vidH;
-    const w = lvNum(n0(v), n0(v), M, 860, fitS(n0(v) + 'h', 700, 640), th.fg, t, 0.15, { seed: 3, dx: 40 });
-    up('h', M + w + 12, 860, SERIF6(300), null, t, 0.5);
-    if (has('fila')) lvStamp(nameOf('fila'), W - M, 400, 7, t, 1.7, true);
-    const e = mode === 'directo' ? lvL2(tl('lv.c1.live.a'), tl('lv.c1.live.b', att, tot), 1010, 84, t, 0.9)
-      : mode === 'video' ? lvL2(tl('lv.c1.vid.a'), tl('lv.c1.vid.b', vidDone), 1010, 84, t, 0.9)
-        : lvL2(tl('lv.c1.both.a'), tl('lv.c1.both.b', vidH, liveH), 1010, 84, t, 0.9);
-    // Los directos de la edición: ✓ si fuiste (según tu encuesta), ▶ si viste la grabación.
-    const n = tot, gap = 10, ts = (CW - (n - 1) * gap) / n, y0 = e + 90;
-    LV.sessions.forEach(([day, mon], s) => {
-      const x = M + s * (ts + gap), a = rise(t, 1.5 + s * 0.04, 0.3), went = LV.attended.includes(s), rc = !went && LV.recordings.includes(s);
-      ctx.save(); ctx.globalAlpha *= a * (went || rc ? 0.95 : 0.4); ctx.strokeStyle = th.fg; ctx.lineWidth = 2.5; ctx.strokeRect(x, y0, ts, ts); ctx.restore();
-      const k = pr(t, 1.9 + s * 0.12, 0.3);
-      if (went) { lvCheck(x, y0 - 8, ts * 1.1, k, th.fg, 7); if (k > 0) hit(1.9 + s * 0.12 + 0.25, 1.2); }
-      if (rc && k > 0) { ctx.save(); ctx.globalAlpha *= clamp(k * 2); ctx.fillStyle = th.acc; ctx.beginPath(); ctx.moveTo(x + ts * 0.34, y0 + ts * 0.26); ctx.lineTo(x + ts * 0.74, y0 + ts / 2); ctx.lineTo(x + ts * 0.34, y0 + ts * 0.74); ctx.closePath(); ctx.fill(); ctx.restore(); }
-      mono(day, x + ts / 2, y0 + ts + 34, 22, th.fg, { align: 'center', track: 0, raw: true, alpha: a, weight: 700 });
-      mono(mon, x + ts / 2, y0 + ts + 60, 15, th.mute, { align: 'center', track: 0.06, alpha: a });
-    });
-    const ly = y0 + ts + 112, la = rise(t, 3.3, 0.4);
-    lvCheck(M - 4, ly - 26, 30, la, th.fg, 4); mono(tl('lv.c1.went'), M + 34, ly, 19, th.mute, { alpha: la });
-    ctx.save(); ctx.globalAlpha *= la; ctx.fillStyle = th.acc; ctx.beginPath(); ctx.moveTo(M + 270, ly - 20); ctx.lineTo(M + 290, ly - 9); ctx.lineTo(M + 270, ly + 2); ctx.closePath(); ctx.fill(); ctx.restore();
-    mono(tl('lv.c1.rec'), M + 302, ly, 19, th.mute, { alpha: la });
-    stats3(DQ.asked ? [[n0(DQ.asked), tl('lv.c1.asked')], [n0(DQ.resolved), tl('lv.c1.resolved')], [n0(recs), tl('lv.c1.recs')]]
-      : [[att + '/' + tot, tl('lv.c7.live')], [n0(recs), tl('lv.c1.recs')], [n0(edH), tl('lv.c1.edH')]], ly + 50, t, 3.5, th);
+
+  // De dónde vienes: la primera sesión del Path que hiciste y la última, con un training de cada una.
+  { id: 'vienes', dur: 7.2, sources: [tl('lv.ln.src.done')], skip: () => !LN.first, draw(t, th) {
+    dotLabel(tl('lv.ln.from.lbl'), 312, th, t);
+    const f = LN.first, l = LN.last, two = LN.sessions.length > 1, pen = ACCD();
+    if (!f) return;
+    lnMono(tl('lv.ln.from.from', f.course), M, 430, 22, th.mute, CW, { alpha: rise(t, 0.2) });
+    let y = lnLines(f.title + '.', 540, 96, t, 0.3, null);
+    if (f.built[0]) { lvCheck(M - 6, y + 52, 44, pr(t, 1.0, 0.3), pen, 6); up(lnFit(f.built[0], CW - 70, '400 36px ' + SANS), M + 56, y + 92, '400 36px ' + SANS, mixc(th.fg, th.bg, 0.18), t, 1.0); y += 92; }
+    if (!two) { wk(tl('lv.ln.from.one'), y + 140, t, 1.6); return; }
+    const a0 = y + 70, a1 = a0 + 250;
+    lnArrow(M + 40, a0, a1, pr(t, 1.5, 0.8), pen);
+    mono(tl('lv.ln.from.mid', LV.weeks, LN.sessions.length - 2), M + 170, (a0 + a1) / 2 + 8, 22, th.mute, { alpha: rise(t, 1.8) });
+    lnMono(tl('lv.ln.from.to', l.course), M, a1 + 100, 22, th.mute, CW, { alpha: rise(t, 2.3) });
+    ctx.save(); ctx.font = SERIF6(96); const ls = wrap(l.title + '.', CW - 30); ctx.restore();
+    let yy = a1 + 210; ls.forEach((ln, j) => { lvHi(ln, M, yy, 96, t, 2.5 + j * 0.25); yy += 96 * 1.12; }); yy -= 96 * 1.12;
+    hit(2.6, 6);
+    const lb = l.built.at(-1); if (lb) { lvCheck(M - 6, yy + 52, 44, pr(t, 3.2, 0.3), pen, 6); up(lnFit(lb, CW - 70, '400 36px ' + SANS), M + 56, yy + 92, '400 36px ' + SANS, mixc(th.fg, th.bg, 0.18), t, 3.2); yy += 92; }
+    wk(tl('lv.ln.from.wk'), Math.min(yy + 130, 1700), t, 3.8);
   } },
-  { dur: 7.4, sources: [tl('lv.c2.src')], draw(t, th, clock) {
-    dotLabel(tl('lv.c2.lbl'), 312, th, t);
-    lvNum(n0(vidDone), n0(vidDone), M, 860, fitS(n0(vidDone), 820, 640), th.fg, t, 0.15, { seed: 4 });
-    if (has('completo')) lvStamp(nameOf('completo'), W - M, 900, -6, t, 1.6, true);
-    const e = lvL2(tl('lv.c2.a'), coursesFull === CO.length ? tl('lv.c2.all') : tl('lv.c2.b', pctOf(vidDone, vidTot)), 1010, 84, t, 0.9);
-    // Un curso por fila: el nombre y una pasada de fosforito tan larga como lo completado.
-    let y = e + 110;
-    CO.forEach((c, i) => {
-      const t0 = 1.8 + i * 0.22, p = part(c.videos[0], c.videos[1]), a = rise(t, t0, 0.4), full = p >= 1;
-      up(c.name, M, y, SERIF6(40), null, t, t0);
-      mono(pctOf(c.videos[0], c.videos[1]) + ' %', W - M, y, 24, th.fg, { align: 'right', raw: true, weight: 700, track: 0.04, alpha: a });
-      rect(M, y + 18, CW, 22, th.line, a * 0.7);
-      const k = ease(pr(t, t0 + 0.25, 0.6)), ww = CW * p * k; if (ww > 0) { ctx.save(); ctx.fillStyle = full ? th.acc : th.fg; ctx.beginPath(); ctx.moveTo(M, y + 22); ctx.lineTo(M + ww, y + 16); ctx.lineTo(M + ww + 3, y + 40); ctx.lineTo(M - 2, y + 42); ctx.closePath(); ctx.fill(); ctx.restore(); }
-      if (full) lvCheck(W - M - 150, y - 44, 50, pr(t, t0 + 0.9, 0.3), th.acc, 6);
-      y += 108;
-    });
-    mono(tl('lv.c2.of', n0(vidDone), n0(vidTot)), M, y + 10, 19, th.mute, { alpha: rise(t, 2.8) });
-  } },
-  { dur: 7.6, get sources() { return [tl('lv.c3.src'), ...SRC_CMP(exDone, COH.exAvg)]; }, draw(t, th) {
-    dotLabel(tl('lv.c3.lbl'), 312, th, t);
-    lvNum(n0(exDone), n0(exDone), M, 860, fitS(n0(exDone), 820, 640), th.fg, t, 0.15, { seed: 5 });
-    if (has('trainings')) lvStamp(nameOf('trainings'), W - M, 420, 6, t, 1.8, true);
-    const e = lvL2(tl('lv.c3.a'), tl('lv.c3.b', pctOf(exDone, exTot)), 1010, 84, t, 0.9);
-    if (showCmp(exDone, COH.exAvg)) {
-      const top = exDone >= COH.exP90;
-      wk(top ? tl('lv.c3.wk.top') : tl('lv.c3.wk.above'), e + 74, t, 1.4);
-      cmpBars([[tl('lv.cmp.avg'), COH.exAvg], [tl('lv.cmp.p90'), COH.exP90], [tl('lv.cmp.you'), exDone, true]], e + 180, t, th, (v, me) => (me ? tl('lv.c3.n', n0(v)) : n0(v)));
-      return;
+
+  // Conceptos: la pared se llena, uno a uno, con los conceptos de tus sesiones; las herramientas, en color.
+  { id: 'conceptos', dur: 7.8, sources: [tl('lv.ln.src.done')], skip: () => !LN.concepts.length, draw(t, th) {
+    dotLabel(tl('lv.ln.concepts.lbl'), 312, th, t);
+    const all = LN.concepts, n = all.length, T0 = 1.3, SPAN = Math.min(3.4, 0.25 + n * 0.045);
+    const at = (j) => T0 + (n > 1 ? (j / (n - 1)) * SPAN : 0);
+    const shown = all.filter((_, j) => t >= at(j)).length;
+    const e = lvL2(tl('lv.ln.concepts.a', n0(n)), tl('lv.ln.concepts.b', LV.weeks), 440, 96, t, 0.2);
+    const y0 = e + 90, y1 = 1730;
+    // Maqueta de la pared: el mayor tamaño de letra con el que caben todos.
+    const key = 'wall' + n;
+    if (!lnCache[key]) {
+      for (let fs = 44; fs >= 18; fs -= 2) {
+        ctx.save(); ctx.font = '500 ' + fs + 'px ' + SANS; const ph = fs * 0.62, hh = fs * 1.7, gap = fs * 0.32; let x = M, y = 0; const pos = [];
+        for (const c of all) { const w = ctx.measureText(c).width + ph * 2; if (x + w > W - M) { x = M; y += hh + gap; } pos.push([x, y, w]); x += w + gap; }
+        ctx.restore(); if (y + hh <= y1 - y0 || fs === 18) { lnCache[key] = { fs, hh, pos }; break; }
+      }
     }
-    // Sin comparar: cada curso con una casilla por training.
-    let y = e + 110;
-    CO.forEach((c, i) => {
-      const t0 = 1.6 + i * 0.35;
-      up(c.name, M, y, SERIF6(40), null, t, t0); mono(c.ex[0] + ' / ' + c.ex[1], W - M, y, 24, th.fg, { align: 'right', raw: true, weight: 700, track: 0.04, alpha: rise(t, t0) });
-      const bs = Math.min(40, (CW - (c.ex[1] - 1) * 8) / c.ex[1]);
-      boxRow(c.ex[1], c.ex[0], M, y + 22, bs, 8, t, t0 + 0.1, th);
-      y += 132;
+    const { fs, hh, pos } = lnCache[key];
+    all.forEach((c, j) => {
+      const k = pr(t, at(j), 0.28); if (k <= 0) return; const [x, y, w] = pos[j], tool = TOOLSET.has(c), s = 1 + (1 - ease(k)) * 0.5, r = (rnd(j, 51) - 0.5) * 0.06;
+      ctx.save(); ctx.translate(x + w / 2, y0 + y + hh / 2); ctx.rotate(r); ctx.scale(s, s); ctx.globalAlpha *= clamp(k * 2.5);
+      ctx.beginPath(); ctx.roundRect(-w / 2, -hh / 2, w, hh, hh / 2);
+      if (tool) { ctx.fillStyle = th.acc; ctx.fill(); } else { ctx.strokeStyle = th.fg; ctx.lineWidth = 2.5; ctx.stroke(); }
+      ctx.font = '500 ' + fs + 'px ' + SANS; ctx.fillStyle = tool ? on(th.acc) : th.fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(c, 0, 2);
+      ctx.restore();
+      if (j % 6 === 0) hit(at(j) + 0.1, 1);
+    });
+    if (LN.tools.length) { const la = rise(t, T0 + SPAN + 0.3); ctx.save(); ctx.globalAlpha *= la; ctx.fillStyle = th.acc; ctx.beginPath(); ctx.roundRect(M, 1762, 44, 26, 13); ctx.fill(); ctx.restore(); mono(tl('lv.ln.concepts.tool'), M + 58, 1784, 18, th.mute, { alpha: la }); }
+  } },
+
+  // Capa a capa: las capas de un producto que ya sabes montar caen una encima de otra.
+  { id: 'capas', dur: 7.4, sources: [tl('lv.ln.src.done')], skip: () => !LN.layers.length, draw(t, th) {
+    dotLabel(tl('lv.ln.layers.lbl'), 312, th, t);
+    const L = LN.layers, n = L.length, all = n >= 9;
+    const e = lvL2(tl('lv.ln.layers.a'), all ? tl('lv.ln.layers.all') : n === 1 ? tl('lv.ln.layers.one') : tl('lv.ln.layers.b', n), 440, 96, t, 0.2);
+    const top = e + 90, bot = 1720, gap = 12, hb = Math.min(118, (bot - top - (n - 1) * gap) / n);
+    L.forEach((l, j) => {
+      const t0 = 1.1 + j * Math.min(0.38, 3.2 / n), k = ease(pr(t, t0, 0.45)); if (k <= 0) return;
+      const yT = bot - (j + 1) * hb - j * gap, y = yT - (1 - k) * 700, inset = (j % 3) * 14, x = M + inset, w = CW - inset * 2 + (j % 2 ? -10 : 0), r = (rnd(j, 71) - 0.5) * 0.025;
+      const fill = j % 2 ? th.acc : th.fg, ink = on(fill); let nameW = 0;
+      ctx.save(); ctx.translate(x + w / 2, y + hb / 2); ctx.rotate(r * (1 + (1 - k) * 6)); ctx.globalAlpha *= clamp(k * 3);
+      ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(-w / 2, -hb / 2, w, hb, 10); ctx.fill();
+      const fs = Math.min(52, hb * 0.46);
+      ctx.font = SERIF6(fs); ctx.fillStyle = ink; ctx.textBaseline = 'middle'; ctx.fillText(l.name, -w / 2 + 34, 2); nameW = ctx.measureText(l.name).width;
+      ctx.restore();
+      if (hb > 70 && nameW + 34 + l.detail.length * 17 * 0.8 + 60 < w) mono(l.detail, x + w - 30, y + hb / 2 + 7, 17, ink, { align: 'right', alpha: clamp(k * 3) * 0.75 });
+      hit(t0 + 0.42, 3);
     });
   } },
-  { dur: 7.4, get sources() { return hasExam ? [tl('lv.c4.src'), ...SRC_CMP(EXM.avg, COH.examAvg)] : [tl('lv.c4.srcQ')]; }, draw(t, th, clock) {
-    dotLabel(tl('lv.c4.lbl'), 312, th, t);
-    const ft = Math.round(QZ.firstTry * 100), g = hasExam ? n1(EXM.avg) : ft + ' %';
-    lvNum(g, g, M, 860, fitS(g, 820, 640), th.fg, t, 0.15, { seed: 6 });
-    if (EXM.podium) lvStamp(tl('lv.c4.podium'), W - M, 380, -6, t, 1.9, true); else if (has('nota')) lvStamp(nameOf('nota'), W - M, 380, -6, t, 1.9, true);
-    // Sin exámenes, la cifra grande son las preguntas de los vídeos acertadas a la primera.
-    const e = hasExam ? lvL2(tl('lv.c4.a'), tl('lv.c4.b', EXM.taken), 1010, 84, t, 0.9) : lvL2(tl('lv.c4.q.a'), tl('lv.c4.q.b'), 1010, 84, t, 0.9);
-    const e2 = hasExam ? wk(tl('lv.c4.wk', ft), e + 74, t, 1.4) : e;
-    stats3(hasExam ? [[n1(EXM.best), tl('lv.c4.best')], [n0(QZ.answered), tl('lv.c4.answered')], showCmp(EXM.avg, COH.examAvg) ? [n1(COH.examAvg), tl('lv.c4.cohort')] : [n0(EXM.taken), tl('lv.c4.taken')]]
-      : [[n0(QZ.answered), tl('lv.c4.answered')], [n0(Math.round(QZ.answered * QZ.firstTry)), tl('lv.c4.right')], [n0(exDone), tl('lv.c7.trainings')]], e2 + 90, t, 2.2, th);
-    // Las preguntas de los vídeos, corregidas: ✓ las acertadas a la primera.
-    const n = 60, cols = 20, cs = 36, gap = 10, y0 = e2 + 300, on1 = Math.round(QZ.firstTry * n);
-    for (let j = 0; j < n; j++) {
-      const x = M + (j % cols) * (cs + gap), y = y0 + Math.floor(j / cols) * (cs + gap), k = pr(t, 2.8 + j * 0.022, 0.25); if (k <= 0) continue;
-      if (j < on1) lvCheck(x - 2, y - 4, cs + 6, k, th.acc, 5); else { ctx.save(); ctx.globalAlpha *= ease(k) * 0.5; ctx.fillStyle = th.fg; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, 4, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
-    }
-    hit(3.4, 3);
-  } },
-  { dur: 7.2, sources: [tl('lv.c5.src')], draw(t, th, clock) {
-    dotLabel(tl('lv.c5.lbl'), 312, th, t);
-    lvNum(peak + ':00', peak + ':00', M, 700, fitS(peak + ':00', 860, 470), th.fg, t, 0.15, { seed: 7 });
-    lvStamp(tl('lv.c5.day', RY.day), W - M, 800, -4, t, 1.0, true, 22);
-    const joke = peak === LV.hour ? tl('lv.c5.live') : peak >= 22 || peak < 5 ? tl('quiet') : peak < 10 ? tl('early') : peak < 14 ? tl('c5.coffee') : peak < 19 ? tl('c5.after') : tl('c5.late');
-    const e = lvL2(tl('lv.c5.a'), joke, 950, 84, t, 0.9);
-    wk(tl('lv.c5.wk', RY.day), e + 74, t, 1.4);
-    let y = e + 140; const cw2 = 430;
-    [[tl('lv.c5.streak'), tl('lv.days', SEN.bestStreak)], [tl('lv.c5.sense'), n0(SEN.answered)], [tl('lv.c5.active'), n0(RY.activeDays)]].forEach(([l, v], j) => {
-      rect(M, y, cw2 * rise(t, 1.8 + j * 0.15, 0.5), 2, th.fg); mono(l, M, y + 42, 19, th.mute, { alpha: rise(t, 1.9 + j * 0.15) }); up(v, M, y + 112, SERIF6(60), null, t, 2.0 + j * 0.15); y += 150;
+  // Construiste: tus trainings entregados pasan como los créditos de una peli.
+  { id: 'construiste', dur: 8.4, sources: [tl('lv.ln.src.built')], skip: () => !LN.built.length, draw(t, th) {
+    dotLabel(tl('lv.ln.built.lbl'), 312, th, t);
+    const list = LN.built, n = list.length, pen = ACCD();
+    const e = lvL2(n === 1 ? tl('lv.ln.built.a1') : tl('lv.ln.built.a', n0(n)), tl('lv.ln.built.b'), 440, 96, t, 0.2);
+    const y0 = e + 80, y1 = 1730, rh = 70, total = n * rh, vis = y1 - y0, over = Math.max(0, total - vis);
+    const sk = pr(t, 2.0, this.anim - 2.6), off = over * (sk < 0.5 ? 2 * sk * sk : 1 - Math.pow(-2 * sk + 2, 2) / 2);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, y0 - 10, W, vis + 10); ctx.clip();
+    list.forEach((b, j) => {
+      const y = y0 + 50 + j * rh - off; if (y < y0 - rh || y > y1 + rh) return;
+      const k = Math.min(pr(t, 1.2 + j * 0.12, 0.25), clamp((y1 - 60 - y) / 50)); lvCheck(M - 4, y - 40, 46, k, pen, 6);
+      text(lnFit(b, CW - 70, '400 38px ' + SANS), M + 60, y, '400 38px ' + SANS, th.fg, { alpha: rise(t, 1.0 + Math.min(j, 8) * 0.06, 0.4) });
     });
-    const hrs = RY.hours, mx = Math.max(...hrs, 1), cx = 774, cy = e + 390, r0 = 118, len = 92, ang = (hh) => (-90 + hh * 15) * Math.PI / 180;
-    ctx.save(); ctx.lineWidth = 9; ctx.lineCap = 'round'; const base = ctx.globalAlpha;
-    hrs.forEach((v, i) => { const k = ease(pr(t, 1.7 + i * 0.03, 0.5)), a = ang(i), l = Math.max(10, (v / mx) * len) * k; ctx.globalAlpha = base * k; ctx.strokeStyle = i === peak ? th.acc : th.fg; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * (r0 + l), cy + Math.sin(a) * (r0 + l)); ctx.stroke(); });
     ctx.restore();
-    lvScribble(cx, cy, r0 - 16, r0 - 16, rise(t, 1.6, 0.8), th.fg, 3, 2);
-    const hk = ease(pr(t, 2.4, 1.0)), ha = ang(0) + (peak * 15 * Math.PI / 180 + Math.PI * 2) * hk;
-    ctx.save(); ctx.strokeStyle = th.fg; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.globalAlpha *= clamp(pr(t, 2.3, 0.2));
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ha) * (r0 - 66), cy + Math.sin(ha) * (r0 - 66)); ctx.stroke(); ctx.fillStyle = th.acc; ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    hit(3.4, 4);
-    for (const i of [0, 6, 12, 18]) { const a = ang(i), r = r0 - 44; mono(i + (i ? '' : ' h'), cx + Math.cos(a) * r, cy + Math.sin(a) * r + 7, 18, th.mute, { align: 'center', track: 0, raw: true, alpha: rise(t, 1.8) }); }
+    // Fundidos arriba y abajo para que la lista entre y salga.
+    if (over) for (const [ya, dir] of [[y0 - 10, 1], [y1, -1]]) { const g = ctx.createLinearGradient(0, ya, 0, ya + dir * 90); g.addColorStop(0, th.bg); g.addColorStop(1, th.bg + '00'); ctx.fillStyle = g; ctx.fillRect(0, dir > 0 ? ya : ya - 90, W, 90); }
+    if (over) hit(2.2, 2);
   } },
-  { dur: 8.9, R: 3.6, sources: [tl('lv.c6.src')], draw(t, th, clock) {
+
+  // Tu terminal: los comandos de las chuletas de tus sesiones se escriben solos; al final, la terminal los cuenta.
+  { id: 'terminal', dur: 7.6, sources: [tl('lv.ln.src.cmds')], skip: () => !LN.commands.length, draw(t, th) {
+    dotLabel(tl('lv.ln.term.lbl'), 312, th, t);
+    const list = LN.commands, n = list.length, T0 = 1.0, SPAN = Math.min(3.8, 0.6 + n * 0.07), dt = n > 1 ? SPAN / n : SPAN;
+    const shown = list.filter((_, j) => t >= T0 + j * dt).length;
+    const e = lvL2(tl('lv.ln.term.a'), tl('lv.ln.term.b'), 440, 96, t, 0.2);
+    const tEnd = T0 + SPAN + 0.4, tq = 'history | wc -l', qk = clamp((t - tEnd) / 0.6), out = t >= tEnd + 0.8;
+    const bx = M - 10, by = e + 70, bw = CW + 20, bh = 1730 - by, k = ease(pr(t, 0.9, 0.5));
+    ctx.save(); ctx.globalAlpha *= k; ctx.fillStyle = '#12100E'; ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 14; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.globalAlpha *= k; ctx.fillStyle = '#2A2521'; ctx.beginPath(); ctx.roundRect(bx, by, bw, 56, [18, 18, 0, 0]); ctx.fill();
+    ['#E8824D', '#A3988F', '#5A524C'].forEach((c, j) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(bx + 34 + j * 30, by + 28, 9, 0, Math.PI * 2); ctx.fill(); }); ctx.restore();
+    mono(tl('lv.ln.term.win', S.user || D.user || ''), bx + bw / 2, by + 36, 16, '#A3988F', { align: 'center', alpha: k });
+    const lh = 50, rows = Math.floor((bh - 100) / lh) - (qk > 0 ? 4 : 0), first = Math.max(0, shown - rows);
+    ctx.save(); ctx.beginPath(); ctx.rect(bx, by + 60, bw, bh - 60); ctx.clip();
+    for (let j = first; j < Math.min(n, first + rows); j++) {
+      const y = by + 110 + (j - first) * lh, typed = clamp((t - (T0 + j * dt)) / Math.max(0.12, dt * 0.8)); if (typed <= 0) continue;
+      const cmd = list[j], txt = cmd.slice(0, Math.ceil(cmd.length * typed));
+      mono('$', bx + 30, y, 28, ORANGE, { raw: true, track: 0, weight: 700 });
+      mono(txt, bx + 66, y, 28, '#F2EDE6', { raw: true, track: 0 });
+      if (typed < 1 || j === shown - 1) { ctx.save(); ctx.font = '400 28px ' + MONO; const cw = ctx.measureText(txt).width; ctx.restore(); if (Math.floor(t * 3) % 2 || typed < 1) rect(bx + 72 + cw, y - 24, 15, 30, '#F2EDE6', 0.85); }
+      if (j % 4 === 0) hit(T0 + j * dt + 0.05, 0.8);
+    }
+    // Al final, la terminal cuenta tus comandos.
+    if (qk > 0) {
+      const y = by + 110 + Math.min(n, rows) * lh, txt = tq.slice(0, Math.ceil(tq.length * qk));
+      mono('$', bx + 30, y, 28, ORANGE, { raw: true, track: 0, weight: 700 }); mono(txt, bx + 66, y, 28, '#F2EDE6', { raw: true, track: 0 });
+      if (out) { const k2 = ease(pr(t, tEnd + 0.8, 0.4)); mono(n0(n), bx + 30, y + 150, 140, ORANGE, { raw: true, track: 0, weight: 700, alpha: k2 }); mono(tl('lv.ln.term.out'), bx + 30 + (String(n).length * 86) + 40, y + 150, 28, '#A3988F', { raw: true, track: 0, alpha: k2 }); hit(tEnd + 0.85, 8); }
+    }
+    ctx.restore();
+  } },
+  // Tu caja: la cifra cae como un sello y cada herramienta, como una pegatina.
+  { id: 'caja', dur: 6.8, sources: [tl('lv.ln.src.done')], skip: () => !LN.tools.length, draw(t, th) {
+    dotLabel(tl('lv.ln.tools.lbl'), 312, th, t);
+    const list = LN.tools, n = list.length;
+    lnSeal(n0(n), M, 390, t, 0.3);
+    const e = lvL2(n === 1 ? tl('lv.ln.tools.a1') : tl('lv.ln.tools.a'), tl('lv.ln.tools.b'), 900, 80, t, 0.8);
+    const size = n > 12 ? 30 : 34, hh = size * 2.5 + 40; let x = M + 6, y = e + 120 + hh / 2;
+    list.forEach((tool, j) => {
+      const w = lvStampW(tool, size); if (x + w > W - M) { x = M + 6 + (rnd(j, 61) * 30); y += hh; }
+      const col = j % 3 === 1 ? (CUR_TH.acc === CREAM ? INKC : ORANGE) : CUR_TH.fg;
+      lvStamp(tool, x, y + (rnd(j, 62) - 0.5) * 14, (rnd(j, 63) - 0.5) * 12, t, 1.3 + j * Math.min(0.2, 3 / n), false, size, col);
+      x += w + 22;
+    });
+  } },
+  // En números: las cifras de la 0.3.0 (clases, cursos, trainings, exámenes y ritmo), juntas en una tarjeta.
+  { id: 'numeros', dur: 7.2, sources: [tl('lv.ln.src.nums')], draw(t, th) {
+    dotLabel(tl('lv.ln.nums.lbl'), 312, th, t);
+    const e = lvL2(tl('lv.ln.nums.a'), tl('lv.ln.nums.b'), 440, 96, t, 0.2);
+    const ft = Math.round(QZ.firstTry * 100);
+    // Solo las cifras que dejan bien a la persona: las flojas no salen.
+    const cells = [
+      [n0(liveH), 'h', tl('lv.ln.n.hours'), liveH > 0], [att + '/' + tot, '', tl('lv.ln.n.live'), att / Math.max(1, tot) >= 0.5],
+      [n0(vidDone), '', tl('lv.ln.n.videos'), vidDone > 0], [n0(exDone), '', tl('lv.ln.n.trainings'), exDone > 0],
+      [hasExam ? n1(EXM.avg) : '', '', tl('lv.ln.n.grade'), hasExam && EXM.avg >= 7], [ft + '', '%', tl('lv.ln.n.first'), QZ.firstTry >= 0.7],
+      [n0(SEN.bestStreak), '', tl('lv.ln.n.streak'), SEN.bestStreak >= 3], [peak + ':00', '', tl('lv.ln.n.peak'), true],
+    ].filter((c) => c[3]);
+    const y0 = e + 90, ch = Math.min(300, (1720 - y0) / Math.ceil(cells.length / 2)), cw2 = CW / 2;
+    cells.forEach(([v, unit, label], j) => {
+      const x = M + (j % 2) * cw2, y = y0 + Math.floor(j / 2) * ch, t0 = 1.0 + j * 0.22, a = rise(t, t0, 0.4);
+      rect(x, y, (cw2 - 30) * ease(pr(t, t0 - 0.1, 0.5)), 2, th.fg);
+      mono(label, x, y + 44, 18, th.mute, { alpha: a });
+      const fs = Math.min(140, ch * 0.62); up(v, x, y + 50 + fs * 0.92, SERIF6(fs), null, t, t0 + 0.1);
+      if (unit) { ctx.save(); ctx.font = SERIF6(fs); const w = ctx.measureText(v).width; ctx.restore(); up(unit, x + w + 8, y + 50 + fs * 0.92, SERIF6(fs * 0.5), 'ACC', t, t0 + 0.3); }
+      hit(t0 + 0.3, 2);
+    });
+  } },
+  { id: 'personaje', dur: 8.9, R: 3.6, sources: [tl('lv.c6.src')], draw(t, th, clock) {
     const a = archNow(), R = this.R;
     dotLabel(tl('lv.youWere'), 312, th, t);
     const names = ARCH.filter((x) => x.id !== 'base' && x.id !== a.id).map((x) => x.a);
@@ -248,7 +311,7 @@ const CARDS = [
       ctx.fillRect(-s / 2, -s * 0.22, s, s * 0.44); ctx.restore();
     }
   } },
-  { dur: 10, head: () => who() + tl('lv.profile'), foot: ['AI Product Engineer Path · Live'], www: 'www.cardanschool.com', draw(t, th, clock) {
+  { id: 'carta', dur: 10, head: () => who() + tl('lv.profile'), foot: ['AI Product Engineer Path · Live'], www: 'www.cardanschool.com', draw(t, th, clock) {
     // La carta: papel crema, doble filete, tu nombre, tu personaje, tus cifras y la firma de Cardin. No es el diploma
     // (ese está en Mi cuenta): no lleva código ni la palabra certificado.
     const a = archNow(), k = pr(t, 0.1, 0.6), e = ease(k), cw = 928, ch = 1240, P = 64, INK = INKC, MUT = '#6B6560';
@@ -270,7 +333,7 @@ const CARDS = [
     rect(P, 730, (cw - 2 * P) * f(1.8), 1.5, INK);
     AXES.forEach((ax, j) => { const x = P + (j + 0.5) * ((cw - 2 * P) / 3), al = f(1.9 + j * 0.1); text(String(Math.round(ax.v * al)), x, 820, SERIF6(72), INK, { ...ctr, alpha: al }); mono(ax.k, x, 856, 16, MUT, { ...ctr, alpha: al }); });
     rect(P, 890, (cw - 2 * P) * f(2.1), 1.5, INK);
-    [[tl('lv.c7.live'), att + '/' + tot], [tl('lv.c7.videos'), n0(vidDone)], [tl('lv.c7.trainings'), n0(exDone)], hasExam ? [tl('lv.c7.grade'), n1(EXM.avg)] : [tl('lv.c7.weeks'), n0(LV.weeks)]].forEach(([l, v], j) => { const x = P + (j + 0.5) * ((cw - 2 * P) / 4), al = f(2.2 + j * 0.1); mono(l, x, 942, 15, MUT, { ...ctr, alpha: al }); text(v, x, 996, SERIF6(48), INK, { ...ctr, alpha: al }); });
+    [[tl('lv.c7.concepts'), n0(LN.concepts.length)], [tl('lv.c7.sessions'), n0(LN.sessions.length)], [tl('lv.c7.built'), n0(LN.built.length)], [tl('lv.c7.weeks'), n0(LV.weeks)]].forEach(([l, v], j) => { const x = P + (j + 0.5) * ((cw - 2 * P) / 4), al = f(2.2 + j * 0.1); mono(l, x, 942, 15, MUT, { ...ctr, alpha: al }); text(v, x, 996, SERIF6(48), INK, { ...ctr, alpha: al }); });
     // Firma de Cardin.
     const im = CARDIN_IMG.firma; if (im) { ctx.save(); ctx.globalAlpha *= f(2.5); ctx.drawImage(im, P + 10, 1030, 150, 150); ctx.restore(); }
     { const kk = ease(pr(t, 2.8, 0.7)); ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); for (let s = 0; s <= 40 * kk; s++) { const x = P + 190 + s * 5.5, y = 1120 + Math.sin(s * 0.7) * 14 * (1 - s / 60) - s * 0.6; s ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); ctx.restore(); }
@@ -283,10 +346,27 @@ const CARDS = [
     also.forEach((x, j) => { const w = lvStampW(x.a, 19); if (sx + w > W - M) { sx = M + 30; sy += 90; } lvStamp(x.a, sx, sy + (j % 2) * 10, j % 2 ? 4 : -4, t, 3.7 + j * 0.25, false, 19, ORANGE); sx += w + 26; });
   } },
 ];
-const FX_LEVELS = [1, 1, 1, 1, 1, 1, 2, 2];
-const THEMES = ['ink', 'orange', 'ink', 'orange', 'ink', 'orange', 'ink', 'ink'];
+// Las tarjetas sin datos no salen (p. ej. sin `learn`).
+for (let i = CARDS.length - 1; i >= 0; i--) if (CARDS[i].skip && CARDS[i].skip()) CARDS.splice(i, 1);
+const LIVE_IDS = ['portada', 'vienes', 'conceptos', 'capas', 'construiste', 'terminal', 'caja', 'numeros', 'personaje', 'carta'];
+function EDITION_NAMES() { return CARDS.map((c) => tl('lv.s.names')[LIVE_IDS.indexOf(c.id)]); } // share.js
+// Ritmo: cada tarjeta se queda HOLD s más al acabar su animación (anim) y se pasa tocando; entonces sale «Toca para
+// seguir» (Manu: iba rápido; 2026-12-09). La primera ya lo dice en el pie y la última se queda.
+const HOLD = 3.5;
+CARDS.forEach((c, i) => {
+  c.anim = c.dur - 0.6; c.dur += HOLD;
+  if (i === 0 || i === CARDS.length - 1) return;
+  const d = c.draw;
+  c.draw = function (t, th, clock) {
+    d.call(this, t, th, clock);
+    const k = pr(t, this.anim - 0.6, 0.4); if (k <= 0) return;
+    mono(tl('lv.ln.tap'), W - M, 226, 20, ACCD(), { align: 'right', weight: 700, track: 0.14, alpha: k * (0.55 + 0.45 * Math.sin(clock * 4)) });
+  };
+});
+const FX_LEVELS = CARDS.map((_, i) => (i >= CARDS.length - 2 ? 2 : 1));
+const THEMES = CARDS.map((_, i) => (i >= CARDS.length - 2 ? 'ink' : i % 2 ? 'orange' : 'ink'));
 const MINIS = [], EARN = [];
-const CAP_DATA = () => ({ name: archNow().a, tag: archNow().b, videos: n0(vidDone), trainings: n0(exDone), att, weeks: LV.weeks });
+const CAP_DATA = () => ({ concepts: n0(LN.concepts.length), sessions: n0(LN.sessions.length), built: n0(LN.built.length), name: archNow().a, tag: archNow().b, videos: n0(vidDone), trainings: n0(exDone), att, weeks: LV.weeks });
 const CAPTION_LI = () => tl('lv.cap', CAP_DATA());
 const CAPTION = CAPTION_LI;
 
@@ -310,11 +390,11 @@ function EDITION_SUMMARY(w, hgt) {
   se(archNow().b, MM, y0 + 96 + ns, 46, acc);
   const ly = y0 + 150 + ns;
   c.fillStyle = fg; c.fillRect(MM, ly, w - 2 * MM, 2);
-  const hrs = n0(liveH + vidH); se(hrs, MM - 4, ly + 150, 150, fg);
+  const hrs = n0(LN.concepts.length); se(hrs, MM - 4, ly + 150, 150, fg);
   c.save(); c.font = '700 150px ' + SERIF; const hw = c.measureText(hrs).width; c.restore();
-  mo(tl('lv.sum.hours'), MM + hw + 30, ly + 82, 18, mute);
+  mo(tl('lv.sum.concepts'), MM + hw + 30, ly + 82, 18, mute);
   mo(LEVELS[level], MM + hw + 30, ly + 122, 26, fg, { w: 700 });
-  const cells = [[tl('lv.c7.live'), att + '/' + tot], [tl('lv.c7.videos'), n0(vidDone)], [tl('lv.c7.trainings'), n0(exDone)], hasExam ? [tl('lv.c7.grade'), n1(EXM.avg)] : [tl('lv.c7.weeks'), n0(LV.weeks)], [tl('lv.c5.streak'), tl('lv.days', SEN.bestStreak)], [tl('sum.hour'), peak + ':00']];
+  const cells = [[tl('lv.c7.sessions'), n0(LN.sessions.length)], [tl('lv.c7.built'), n0(LN.built.length)], [tl('lv.c7.tools'), n0(LN.tools.length)], [tl('lv.c7.commands'), n0(LN.commands.length)], [tl('lv.c7.live'), att + '/' + tot], [tl('lv.c7.weeks'), n0(LV.weeks)]];
   const gy = ly + 210, cw = (w - 2 * MM) / 3;
   c.fillStyle = fg; c.fillRect(MM, gy - 10, w - 2 * MM, 2);
   cells.forEach(([l, v], i) => { const x = MM + (i % 3) * cw, y = gy + 40 + Math.floor(i / 3) * 140; mo(l, x, y, 17, mute); se(v, x, y + 78, 72, fg); });
