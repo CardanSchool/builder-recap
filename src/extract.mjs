@@ -266,7 +266,9 @@ for (const d of sorted) { const dt = new Date(d + 'T12:00:00'); const onejan = n
 const hourAll = Array.from({ length: 24 }, (_, h) => (hours[h] || 0));
 const peakHour = hourAll.indexOf(Math.max(...hourAll));
 const sum = (o, f) => Object.values(o).reduce((a, x) => a + f(x), 0);
-const repoList = [...repos.values()].filter((r) => r.commits > 0).sort((a, b) => b.commits - a.commits);
+// Un repo cuenta como proyecto con 3 o más días y 5 o más commits tuyos; un experimento de un día no. Los commits totales no cambian.
+const MIN_DAYS = 3, MIN_COMMITS = 5;
+const repoList = [...repos.values()].filter((r) => r.commits >= MIN_COMMITS && r.days.size >= MIN_DAYS).sort((a, b) => b.commits - a.commits);
 const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => ({ k, v }));
 const byMonth = Array.from({ length: 12 }, () => 0);
 for (const d of sorted) byMonth[Number(d.slice(5, 7)) - 1]++;

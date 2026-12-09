@@ -135,7 +135,7 @@ subida de la tarjeta al publicar.
 | Días, sesiones, tokens por modelo | El resumen que guarda Claude Code (`stats-cache.json`) |
 | Días con Codex | Las sesiones de Codex que siguen en disco (`~/.codex`, o `CODEX_HOME`); solo se lee la fecha de inicio y se saltan las que lanza otra herramienta. Las comprimidas no se leen |
 | Sesiones en paralelo, subagentes, skills, conectores, tu mejor hora | Las sesiones que Claude Code conserva en tu equipo (por defecto, los últimos 30 días) |
-| Proyectos y commits | `git log` de los proyectos que has abierto con Claude Code, solo tus commits del año |
+| Proyectos y commits | `git log` de los proyectos que has abierto con Claude Code, solo tus commits del año. Un repo cuenta como proyecto con 3 o más días y 5 o más commits; los commits totales cuentan todos |
 | Commits «con un agente» | Los que llevan la firma `Co-Authored-By` de un agente |
 | «Más que el 90 %» | La [documentación de Claude Code](https://code.claude.com/docs/en/costs): en empresas, la media es de unos 13 $ por desarrollador y día activo, y el 90 % queda por debajo de 30 $. Tu cifra es una estimación a precio público de API. |
 

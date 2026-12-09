@@ -120,7 +120,7 @@ function sndStop() { if (SND.node) { try { SND.node.stop(); } catch {} SND.node.
 function sndStart(t) {
   sndStop(); const pos = SND.off + t; if (pos >= SND.buf.duration - 0.05) return;
   const n = SND.ctx.createBufferSource(), now = SND.ctx.currentTime; n.buffer = SND.buf; n.connect(SND.gain);
-  SND.gain.gain.cancelScheduledValues(now); SND.gain.gain.setValueAtTime(0, now); SND.gain.gain.linearRampToValueAtTime(0.85, now + 0.08);
+  SND.gain.gain.cancelScheduledValues(now); SND.gain.gain.setValueAtTime(0, now); SND.gain.gain.linearRampToValueAtTime(0.785, now + 0.08); // −2,1 dB sobre el tema: queda en −17 LUFS (mide −14,9 LUFS sin ganancia) con margen de pico
   n.start(now, pos); SND.node = n; SND.t0 = now - pos;
 }
 function sndSync() {
